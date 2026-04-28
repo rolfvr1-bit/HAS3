@@ -118,6 +118,8 @@ export default function Files() {
           
           <div className="w-full">
             <ObjectUploader
+              maxNumberOfFiles={50}
+              maxFileSize={52428800}
               onGetUploadParameters={async (file) => {
                 const res = await fetch("/api/storage/uploads/request-url", {
                   method: "POST",
