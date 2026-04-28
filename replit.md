@@ -38,7 +38,7 @@ A clinical-grade longevity command center web app. Patients log labs, vitals, me
 - Biomarker explainers: each measured biomarker card on `/biomarkers` has an Info button that opens a dialog showing what the marker measures, why it matters for longevity, optimal/monitor target zones, "when to act" trigger rule, and evidence base. A top-level "Library" button opens a searchable catalog of every tracked biomarker grouped by category so users can learn about markers they have not yet measured. All content comes from the existing `GET /api/biomarkers/catalog` endpoint — no new API surface.
 - Auth-gated via `useAuth()` from `@workspace/replit-auth-web`.
 - File uploads: drag-and-drop via `ObjectUploader` (Uppy v5).
-- PDF export: `marked` + `html2canvas` + `jspdf` rendered to A4. Word export: `docx` + `file-saver`.
+- PDF export: `marked` + `html2canvas` + `jspdf` rendered to A4. The hidden render container must be parked offscreen (`position:absolute; left:-100000px`) and stay fully visible — never use `visibility:hidden`, `display:none`, or `opacity:0`, because html2canvas honors those on cloned nodes and produces a blank capture (which manifests as blank PDF pages). Word export: `docx` + `file-saver`.
 - All deliverables include a clinical decision-support disclaimer at the bottom.
 
 ## Conventions

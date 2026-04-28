@@ -430,11 +430,13 @@ export default function Dossier() {
     // causing the export to silently fail.
     const html = await marked.parse(activeDossier.markdown);
     const container = document.createElement("div");
-    // Render onscreen but invisible so html2canvas can measure the layout.
-    // (position:fixed/offscreen breaks html2canvas measurement.)
+    // Render fully onscreen but parked far to the left so the user does not
+    // see it. We must NOT use visibility:hidden, display:none, or opacity:0
+    // here — html2canvas honors those on cloned nodes and the result is a
+    // blank capture (which was producing empty PDF pages).
     container.style.cssText = [
       "position:absolute",
-      "left:0",
+      "left:-100000px",
       "top:0",
       "width:794px", // A4 width @ 96dpi
       "padding:48px 56px",
@@ -444,8 +446,6 @@ export default function Dossier() {
       "font-family:Georgia, 'Times New Roman', serif",
       "font-size:14px",
       "line-height:1.55",
-      "z-index:-1",
-      "visibility:hidden",
       "pointer-events:none",
     ].join(";");
 

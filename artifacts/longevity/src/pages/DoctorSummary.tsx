@@ -37,9 +37,13 @@ export default function DoctorSummary() {
     // export to silently fail.
     const html = await marked.parse(summary.markdown);
     const container = document.createElement("div");
+    // Render fully onscreen but parked far to the left so the user does not
+    // see it. We must NOT use visibility:hidden, display:none, or opacity:0
+    // here — html2canvas honors those on cloned nodes and the result is a
+    // blank capture (which was producing empty PDF pages).
     container.style.cssText = [
       "position:absolute",
-      "left:0",
+      "left:-100000px",
       "top:0",
       "width:794px", // A4 width @ 96dpi
       "min-height:1123px", // A4 height @ 96dpi (one page)
@@ -50,8 +54,6 @@ export default function DoctorSummary() {
       "font-family:Helvetica, Arial, sans-serif",
       "font-size:12px",
       "line-height:1.4",
-      "z-index:-1",
-      "visibility:hidden",
       "pointer-events:none",
     ].join(";");
 
