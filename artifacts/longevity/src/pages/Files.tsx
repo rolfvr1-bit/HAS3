@@ -1,0 +1,213 @@
+import { useState } from "react";
+import { useListFiles, useRegisterFile, useDeleteFile, getListFilesQueryKey } from "@workspace/api-client-react";
+import { ObjectUploader } from "@workspace/object-storage-web";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useQueryClient } from "@tanstack/react-query";
+import { useToast } from "@/hooks/use-toast";
+import { FileText, FileImage, AlertCircle, CheckCircle2, Loader2, UploadCloud, Trash2 } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
+
+export default function Files() {
+  const { data: files, isLoading } = useListFiles();
+  const registerFile = useRegisterFile();
+  const deleteFile = useDeleteFile();
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const [kind, setKind] = useState("BLOOD_TEST");
+
+  const handleDelete = (id: number) => {
+    deleteFile.mutate({ id }, {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: getListFilesQueryKey() });
+        toast({ title: "File deleted", description: "The document has been removed." });
+      },
+      onError: () => {
+        toast({ title: "Error", description: "Could not delete file.", variant: "destructive" });
+      }
+    });
+  };
+
+  if (isLoading) return <Skeleton className="h-[600px] w-full" />;
+
+  const getStatusIcon = (status: string) => {
+    switch(status) {
+      case 'COMPLETE': return <CheckCircle2 className="h-4 w-4 text-success" />;
+      case 'PROCESSING': return <Loader2 className="h-4 w-4 text-primary animate-spin" />;
+      case 'FAILED': return <AlertCircle className="h-4 w-4 text-danger" />;
+      default: return <Loader2 className="h-4 w-4 text-muted-foreground" />;
+    }
+  };
+
+  const getStatusBadge = (status: string) => {
+    switch(status) {
+      case 'COMPLETE': return <Badge variant="outline" className="bg-success/10 text-success border-success/20">Extracted</Badge>;
+      case 'PROCESSING': return <Badge variant="outline" className="bg-primary/10 text-primary border-primary/20">Processing...</Badge>;
+      case 'FAILED': return <Badge variant="outline" className="bg-danger/10 text-danger border-danger/20">Failed</Badge>;
+      default: return <Badge variant="outline">Pending</Badge>;
+    }
+  };
+
+  return (
+    <div className="space-y-8 animate-in fade-in duration-500">
+      <div className="flex flex-col gap-2">
+        <h1 className="text-3xl font-serif font-medium tracking-tight">Document Repository</h1>
+        <p className="text-muted-foreground">Labs, scans, and reports with automatic data extraction.</p>
+      </div>
+
+      <Card className="border-border/60 shadow-sm bg-card/50">
+        <CardHeader>
+          <CardTitle className="text-lg flex items-center gap-2">
+            <UploadCloud className="h-5 w-5 text-primary" /> Upload New Document
+          </CardTitle>
+          <CardDescription>Select the document type before uploading for accurate AI extraction.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="max-w-xs">
+            <Select value={kind} onValueChange={setKind}>
+              <SelectTrigger>
+                <SelectValue placeholder="Document Type" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="BLOOD_TEST">Blood Test Results</SelectItem>
+                <SelectItem value="SUPPLEMENT_LABEL">Supplement Label</SelectItem>
+                <SelectItem value="SCAN">Imaging / Scan</SelectItem>
+                <SelectItem value="REPORT">Clinical Report</SelectItem>
+                <SelectItem value="OTHER">Other</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          
+          <div className="w-full">
+            <ObjectUploader
+              onGetUploadParameters={async (file) => {
+                const res = await fetch("/api/storage/uploads/request-url", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    name: file.name,
+                    size: file.size,
+                    contentType: file.type,
+                  }),
+                });
+                const { uploadURL, objectPath } = await res.json();
+                
+                // We'll pass the objectPath along so we can register it later
+                return {
+                  method: "PUT",
+                  url: uploadURL,
+                  headers: { "Content-Type": file.type },
+                  meta: { objectPath }
+                };
+              }}
+              onComplete={async (result) => {
+                const uploads = result.successful;
+                if (!uploads || uploads.length === 0) return;
+                
+                for (const upload of uploads) {
+                  // We get the objectPath back from our custom meta attached in getUploadParameters
+                  const objPath = upload.response?.body?.objectPath || upload.meta?.objectPath;
+                  if (!objPath) continue;
+
+                  await registerFile.mutateAsync({
+                    data: {
+                      name: upload.name || "Unknown File",
+                      contentType: upload.type || "application/octet-stream",
+                      objectPath: objPath as string,
+                      kind: kind,
+                      sizeBytes: upload.size
+                    }
+                  });
+                }
+                
+                queryClient.invalidateQueries({ queryKey: getListFilesQueryKey() });
+                toast({ title: "Upload complete", description: "Files uploaded and processing started." });
+              }}
+            >
+              <Button variant="outline" className="w-full h-24 border-dashed border-2 flex flex-col items-center justify-center gap-2 hover:bg-accent/50 hover:text-accent-foreground text-muted-foreground transition-colors">
+                <UploadCloud className="h-6 w-6" />
+                <span>Click or drag files here</span>
+              </Button>
+            </ObjectUploader>
+          </div>
+        </CardContent>
+      </Card>
+
+      <div className="space-y-4">
+        {files?.length === 0 ? (
+          <div className="text-center py-12 text-muted-foreground border rounded-lg border-dashed">
+            No files uploaded yet.
+          </div>
+        ) : (
+          files?.map(file => (
+            <Card key={file.id} className="border-border/60 shadow-sm overflow-hidden group">
+              <CardContent className="p-0">
+                <div className="flex flex-col md:flex-row border-b border-border/40">
+                  <div className="flex-1 p-5 flex items-start gap-4">
+                    <div className="bg-primary/10 p-3 rounded-lg text-primary mt-1">
+                      {file.contentType.includes('image') ? <FileImage className="h-6 w-6" /> : <FileText className="h-6 w-6" />}
+                    </div>
+                    <div className="flex-1">
+                      <div className="flex justify-between items-start">
+                        <h4 className="font-medium text-base truncate max-w-sm pr-4" title={file.name}>{file.name}</h4>
+                        <Button 
+                          variant="ghost" 
+                          size="icon" 
+                          className="h-8 w-8 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity hover:text-danger -mt-1 -mr-1" 
+                          onClick={() => handleDelete(file.id)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                      <div className="flex items-center gap-3 mt-1.5 text-sm text-muted-foreground">
+                        <span className="uppercase tracking-wider text-xs font-semibold">{file.kind.replace('_', ' ')}</span>
+                        <span>•</span>
+                        <span>{new Date(file.createdAt).toLocaleDateString()}</span>
+                        <span>•</span>
+                        <span>{file.sizeBytes ? (file.sizeBytes / 1024 / 1024).toFixed(2) + ' MB' : '--'}</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="p-5 md:border-l border-border/40 flex items-center justify-between md:justify-center md:w-48 bg-muted/20">
+                    <div className="flex items-center gap-2">
+                      {getStatusIcon(file.status)}
+                      {getStatusBadge(file.status)}
+                    </div>
+                  </div>
+                </div>
+                
+                {file.status === 'COMPLETE' && file.extractedSummary && (
+                  <div className="p-5 bg-muted/10 text-sm">
+                    <h5 className="font-medium mb-2 text-foreground/80">AI Extraction Summary</h5>
+                    <p className="text-muted-foreground leading-relaxed">
+                      {file.extractedSummary}
+                    </p>
+                    <div className="mt-4 flex gap-3">
+                      <Button variant="outline" size="sm" asChild>
+                        <a href={`/api/storage${file.objectPath}`} target="_blank" rel="noreferrer">View Original</a>
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
+                {file.status === 'FAILED' && file.errorMessage && (
+                  <div className="p-5 bg-danger/5 text-sm text-danger">
+                    <h5 className="font-medium mb-1">Extraction Failed</h5>
+                    <p>{file.errorMessage}</p>
+                    <div className="mt-4 flex gap-3">
+                      <Button variant="outline" size="sm" asChild className="text-foreground border-border/40 hover:bg-muted/50">
+                        <a href={`/api/storage${file.objectPath}`} target="_blank" rel="noreferrer">View Original Anyway</a>
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          ))
+        )}
+      </div>
+    </div>
+  );
+}

@@ -3,20 +3,39 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Longevity Analyst API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: Auth
+    description: Browser and mobile authentication endpoints
+  - name: Storage
+    description: Object storage upload and serving endpoints
+  - name: Profile
+    description: Patient demographic and clinical profile
+  - name: Biomarkers
+    description: Biomarker definitions, readings, trends
+  - name: Vitals
+    description: Resting heart rate, HRV, VO2 max, body composition tracking
+  - name: Files
+    description: Uploaded medical reports, lab PDFs, supplement labels, scans
+  - name: Notes
+    description: Doctor-reviewable clinical notes
+  - name: Analysis
+    description: AI-generated longevity analyses, dossiers, doctor summaries
+  - name: Risk
+    description: Stroke-risk modeling and biological-age estimation
+  - name: Dashboard
+    description: Aggregate dashboard summaries
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,13 +43,1185 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  # ----- Auth -----
+  /auth/user:
+    get:
+      tags: [Auth]
+      operationId: getCurrentAuthUser
+      summary: Get the currently authenticated user
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+        - $ref: '#/components/parameters/SessionCookie'
+      responses:
+        '200':
+          description: Auth status resolved successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthUserEnvelope'
+  /login:
+    get:
+      tags: [Auth]
+      operationId: beginBrowserLogin
+      summary: Start the browser OIDC login flow
+      parameters:
+        - name: returnTo
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '302':
+          description: Redirect to OIDC provider.
+  /callback:
+    get:
+      tags: [Auth]
+      operationId: handleBrowserLoginCallback
+      summary: Complete the browser OIDC login flow
+      parameters:
+        - name: code
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: state
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: iss
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uri
+      responses:
+        '302':
+          description: Redirect after callback.
+  /logout:
+    get:
+      tags: [Auth]
+      operationId: logoutBrowserSession
+      summary: Clear the session and begin OIDC logout
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+        - $ref: '#/components/parameters/SessionCookie'
+      responses:
+        '302':
+          description: Redirect to OIDC end-session.
+  /mobile-auth/token-exchange:
+    post:
+      tags: [Auth]
+      operationId: exchangeMobileAuthorizationCode
+      summary: Exchange a mobile OIDC code for a session token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MobileTokenExchangeRequest'
+      responses:
+        '200':
+          description: Session created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MobileTokenExchangeSuccess'
+        '400':
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /mobile-auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logoutMobileSession
+      summary: Delete a mobile session token
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+      responses:
+        '200':
+          description: Logout processed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogoutSuccess'
+
+  # ----- Storage -----
+  /storage/uploads/request-url:
+    post:
+      tags: [Storage]
+      operationId: requestUploadUrl
+      summary: Request a presigned URL for file upload
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UploadUrlRequest'
+      responses:
+        '200':
+          description: Presigned upload URL.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadUrlResponse'
+        '400':
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /storage/public-objects/{filePath}:
+    get:
+      tags: [Storage]
+      operationId: getPublicObject
+      summary: Serve a public asset
+      parameters:
+        - name: filePath
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Object content.
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: binary
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /storage/objects/{objectPath}:
+    get:
+      tags: [Storage]
+      operationId: getStorageObject
+      summary: Serve a private object entity
+      parameters:
+        - name: objectPath
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Object content.
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: binary
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+
+  # ----- Profile -----
+  /profile:
+    get:
+      tags: [Profile]
+      operationId: getProfile
+      summary: Get the current user's longevity profile
+      responses:
+        "200":
+          description: Profile (or empty defaults if none yet)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Profile"
+    put:
+      tags: [Profile]
+      operationId: upsertProfile
+      summary: Create or update the longevity profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProfileInput"
+      responses:
+        "200":
+          description: Updated profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Profile"
+
+  # ----- Biomarkers -----
+  /biomarkers/catalog:
+    get:
+      tags: [Biomarkers]
+      operationId: listBiomarkerCatalog
+      summary: List the master catalog of biomarkers with target zones
+      responses:
+        "200":
+          description: Catalog
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BiomarkerCatalogItem"
+  /biomarkers/readings:
+    get:
+      tags: [Biomarkers]
+      operationId: listBiomarkerReadings
+      summary: List all biomarker readings for the user
+      parameters:
+        - name: code
+          in: query
+          required: false
+          description: Filter by biomarker code (e.g., LDL_C)
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Readings
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BiomarkerReading"
+    post:
+      tags: [Biomarkers]
+      operationId: createBiomarkerReading
+      summary: Add a biomarker reading
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BiomarkerReadingInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BiomarkerReading"
+  /biomarkers/readings/{id}:
+    delete:
+      tags: [Biomarkers]
+      operationId: deleteBiomarkerReading
+      summary: Delete a biomarker reading
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /biomarkers/latest:
+    get:
+      tags: [Biomarkers]
+      operationId: getLatestBiomarkers
+      summary: Latest reading per biomarker with zone classification
+      responses:
+        "200":
+          description: Latest readings
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BiomarkerLatest"
+  /biomarkers/triggers:
+    get:
+      tags: [Biomarkers]
+      operationId: listBiomarkerTriggers
+      summary: Active auto-trigger rules firing on the latest readings
+      responses:
+        "200":
+          description: Triggers
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BiomarkerTrigger"
+
+  # ----- Vitals -----
+  /vitals:
+    get:
+      tags: [Vitals]
+      operationId: listVitals
+      summary: List vital readings (RHR, HRV, VO2, body composition)
+      parameters:
+        - name: kind
+          in: query
+          required: false
+          description: Filter by kind (RHR, HRV, VO2_MAX, WEIGHT, BODY_FAT_PCT)
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Vitals
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/VitalReading"
+    post:
+      tags: [Vitals]
+      operationId: createVital
+      summary: Record a vital reading
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VitalReadingInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VitalReading"
+  /vitals/{id}:
+    delete:
+      tags: [Vitals]
+      operationId: deleteVital
+      summary: Delete a vital reading
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /vitals/recovery:
+    get:
+      tags: [Vitals]
+      operationId: getRecoveryStatus
+      summary: Computed RHR/HRV recovery score and trend
+      responses:
+        "200":
+          description: Recovery
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecoveryStatus"
+
+  # ----- Medications & Supplements -----
+  /medications:
+    get:
+      tags: [Profile]
+      operationId: listMedications
+      summary: List current medications
+      responses:
+        "200":
+          description: Medications
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Medication"
+    post:
+      tags: [Profile]
+      operationId: createMedication
+      summary: Add a medication
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MedicationInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Medication"
+  /medications/{id}:
+    delete:
+      tags: [Profile]
+      operationId: deleteMedication
+      summary: Delete a medication
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  # ----- Files -----
+  /files:
+    get:
+      tags: [Files]
+      operationId: listFiles
+      summary: List uploaded medical files
+      responses:
+        "200":
+          description: Files
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MedicalFile"
+    post:
+      tags: [Files]
+      operationId: registerFile
+      summary: Register a file uploaded via presigned URL and trigger AI extraction
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MedicalFileInput"
+      responses:
+        "201":
+          description: Registered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MedicalFile"
+  /files/{id}:
+    delete:
+      tags: [Files]
+      operationId: deleteFile
+      summary: Delete an uploaded file
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  # ----- Notes -----
+  /notes:
+    get:
+      tags: [Notes]
+      operationId: listNotes
+      summary: List doctor-reviewable notes
+      responses:
+        "200":
+          description: Notes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ClinicalNote"
+    post:
+      tags: [Notes]
+      operationId: createNote
+      summary: Add a clinical note
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClinicalNoteInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClinicalNote"
+  /notes/{id}:
+    delete:
+      tags: [Notes]
+      operationId: deleteNote
+      summary: Delete a note
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  # ----- Risk modeling -----
+  /risk/stroke:
+    get:
+      tags: [Risk]
+      operationId: getStrokeRisk
+      summary: 10 and 20 year stroke risk model
+      responses:
+        "200":
+          description: Stroke risk
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StrokeRisk"
+  /risk/biological-age:
+    get:
+      tags: [Risk]
+      operationId: getBiologicalAge
+      summary: Biological age estimate (Phenotypic Age + Klemera-Doubal style)
+      responses:
+        "200":
+          description: Biological age
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BiologicalAge"
+  /risk/vo2-target:
+    get:
+      tags: [Risk]
+      operationId: getVo2Target
+      summary: VO2 max target trajectory
+      responses:
+        "200":
+          description: VO2 target
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vo2Target"
+
+  # ----- Dashboard summaries -----
+  /dashboard/summary:
+    get:
+      tags: [Dashboard]
+      operationId: getDashboardSummary
+      summary: High level dashboard summary
+      responses:
+        "200":
+          description: Summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSummary"
+
+  # ----- Analyses (dossier + doctor summary) -----
+  /analyses:
+    get:
+      tags: [Analysis]
+      operationId: listAnalyses
+      summary: List previously generated analyses
+      parameters:
+        - name: kind
+          in: query
+          required: false
+          description: Filter by kind (DOSSIER, DOCTOR_SUMMARY)
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Analyses
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Analysis"
+    post:
+      tags: [Analysis]
+      operationId: generateAnalysis
+      summary: Generate a clinical dossier or doctor summary using all current data
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnalysisGenerationInput"
+      responses:
+        "201":
+          description: Generated analysis
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Analysis"
+  /analyses/{id}:
+    get:
+      tags: [Analysis]
+      operationId: getAnalysis
+      summary: Get a generated analysis
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Analysis
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Analysis"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags: [Analysis]
+      operationId: deleteAnalysis
+      summary: Delete an analysis
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /analyses/latest:
+    get:
+      tags: [Analysis]
+      operationId: getLatestAnalysis
+      summary: Latest analysis of a given kind
+      parameters:
+        - name: kind
+          in: query
+          required: true
+          description: DOSSIER or DOCTOR_SUMMARY
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Latest analysis
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/Analysis"
+                  - type: 'null'
+
 components:
+  parameters:
+    AuthorizationSessionHeader:
+      name: Authorization
+      in: header
+      required: false
+      description: Opaque session token — `Bearer <sid>`.
+      schema:
+        type: string
+    SessionCookie:
+      name: sid
+      in: cookie
+      required: false
+      description: Browser session cookie.
+      schema:
+        type: string
   schemas:
     HealthStatus:
       type: object
       properties:
         status:
           type: string
-      required:
-        - status
+      required: [status]
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
 
+    # ----- Auth -----
+    AuthUser:
+      type: object
+      required: [id, email, firstName, lastName, profileImageUrl]
+      properties:
+        id:
+          type: string
+        email:
+          type: [string, 'null']
+          format: email
+        firstName:
+          type: [string, 'null']
+        lastName:
+          type: [string, 'null']
+        profileImageUrl:
+          type: [string, 'null']
+    AuthUserEnvelope:
+      type: object
+      required: [user]
+      properties:
+        user:
+          oneOf:
+            - $ref: '#/components/schemas/AuthUser'
+            - type: 'null'
+    MobileTokenExchangeRequest:
+      type: object
+      required: [code, code_verifier, redirect_uri, state]
+      properties:
+        code: { type: string, minLength: 1 }
+        code_verifier: { type: string, minLength: 1 }
+        redirect_uri: { type: string, minLength: 1, format: uri }
+        state: { type: string, minLength: 1 }
+        nonce: { type: string, minLength: 1 }
+    MobileTokenExchangeSuccess:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+    LogoutSuccess:
+      type: object
+      required: [success]
+      properties:
+        success:
+          type: boolean
+          const: true
+
+    # ----- Storage -----
+    UploadUrlRequest:
+      type: object
+      required: [name, size, contentType]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        size:
+          type: integer
+          minimum: 1
+        contentType:
+          type: string
+          minLength: 1
+    UploadUrlResponse:
+      type: object
+      required: [uploadURL, objectPath]
+      properties:
+        uploadURL:
+          type: string
+          format: uri
+        objectPath:
+          type: string
+        metadata:
+          $ref: '#/components/schemas/UploadUrlRequest'
+
+    # ----- Profile -----
+    Profile:
+      type: object
+      required: [id, userId, createdAt, updatedAt]
+      properties:
+        id: { type: integer }
+        userId: { type: string }
+        fullName: { type: [string, 'null'] }
+        sex: { type: [string, 'null'], description: "male | female | other" }
+        dateOfBirth: { type: [string, 'null'], format: date }
+        ageYears: { type: [number, 'null'] }
+        heightCm: { type: [number, 'null'] }
+        weightKg: { type: [number, 'null'] }
+        bodyFatPct: { type: [number, 'null'] }
+        restingHeartRate: { type: [number, 'null'] }
+        vo2Max: { type: [number, 'null'] }
+        systolicBp: { type: [number, 'null'] }
+        diastolicBp: { type: [number, 'null'] }
+        smoker: { type: [boolean, 'null'] }
+        diabetes: { type: [boolean, 'null'] }
+        atrialFibrillation: { type: [boolean, 'null'] }
+        priorStroke: { type: [boolean, 'null'] }
+        cancerHistory: { type: [string, 'null'] }
+        familyHistory: { type: [string, 'null'] }
+        medicalHistory: { type: [string, 'null'] }
+        allergies: { type: [string, 'null'] }
+        notes: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    ProfileInput:
+      type: object
+      properties:
+        fullName: { type: [string, 'null'] }
+        sex: { type: [string, 'null'] }
+        dateOfBirth: { type: [string, 'null'], format: date }
+        ageYears: { type: [number, 'null'] }
+        heightCm: { type: [number, 'null'] }
+        weightKg: { type: [number, 'null'] }
+        bodyFatPct: { type: [number, 'null'] }
+        restingHeartRate: { type: [number, 'null'] }
+        vo2Max: { type: [number, 'null'] }
+        systolicBp: { type: [number, 'null'] }
+        diastolicBp: { type: [number, 'null'] }
+        smoker: { type: [boolean, 'null'] }
+        diabetes: { type: [boolean, 'null'] }
+        atrialFibrillation: { type: [boolean, 'null'] }
+        priorStroke: { type: [boolean, 'null'] }
+        cancerHistory: { type: [string, 'null'] }
+        familyHistory: { type: [string, 'null'] }
+        medicalHistory: { type: [string, 'null'] }
+        allergies: { type: [string, 'null'] }
+        notes: { type: [string, 'null'] }
+
+    # ----- Biomarkers -----
+    BiomarkerCatalogItem:
+      type: object
+      required: [code, label, unit, category, greenMin, greenMax, amberMin, amberMax]
+      properties:
+        code: { type: string, description: "Stable code, e.g. LDL_C, HBA1C" }
+        label: { type: string }
+        unit: { type: string }
+        category: { type: string, description: "lipids | glycemic | inflammation | metabolic | hormonal | hematology | renal | hepatic | thyroid | other" }
+        description: { type: [string, 'null'] }
+        rationale: { type: [string, 'null'], description: "Why this biomarker matters for longevity" }
+        sources: { type: [string, 'null'], description: "Citations / guideline source notes" }
+        greenMin: { type: [number, 'null'] }
+        greenMax: { type: [number, 'null'] }
+        amberMin: { type: [number, 'null'] }
+        amberMax: { type: [number, 'null'] }
+        triggerRule: { type: [string, 'null'], description: "Plain-language auto-trigger rule" }
+    BiomarkerReading:
+      type: object
+      required: [id, userId, code, value, unit, measuredAt, createdAt]
+      properties:
+        id: { type: integer }
+        userId: { type: string }
+        code: { type: string }
+        value: { type: number }
+        unit: { type: string }
+        measuredAt: { type: string, format: date-time }
+        sourceFileId: { type: [integer, 'null'] }
+        notes: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }
+    BiomarkerReadingInput:
+      type: object
+      required: [code, value, unit, measuredAt]
+      properties:
+        code: { type: string }
+        value: { type: number }
+        unit: { type: string }
+        measuredAt: { type: string, format: date-time }
+        sourceFileId: { type: [integer, 'null'] }
+        notes: { type: [string, 'null'] }
+    BiomarkerLatest:
+      type: object
+      required: [code, label, unit, value, measuredAt, zone]
+      properties:
+        code: { type: string }
+        label: { type: string }
+        unit: { type: string }
+        category: { type: string }
+        value: { type: number }
+        measuredAt: { type: string, format: date-time }
+        zone: { type: string, description: "GREEN | AMBER | RED" }
+        greenMin: { type: [number, 'null'] }
+        greenMax: { type: [number, 'null'] }
+        amberMin: { type: [number, 'null'] }
+        amberMax: { type: [number, 'null'] }
+        priorValue: { type: [number, 'null'] }
+        priorMeasuredAt: { type: [string, 'null'], format: date-time }
+        deltaPct: { type: [number, 'null'] }
+    BiomarkerTrigger:
+      type: object
+      required: [code, label, zone, value, unit, message, severity]
+      properties:
+        code: { type: string }
+        label: { type: string }
+        zone: { type: string }
+        value: { type: number }
+        unit: { type: string }
+        message: { type: string }
+        severity: { type: string, description: "info | warn | urgent" }
+
+    # ----- Vitals -----
+    VitalReading:
+      type: object
+      required: [id, userId, kind, value, unit, measuredAt, createdAt]
+      properties:
+        id: { type: integer }
+        userId: { type: string }
+        kind: { type: string, description: "RHR | HRV | VO2_MAX | WEIGHT | BODY_FAT_PCT" }
+        value: { type: number }
+        unit: { type: string }
+        measuredAt: { type: string, format: date-time }
+        notes: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }
+    VitalReadingInput:
+      type: object
+      required: [kind, value, unit, measuredAt]
+      properties:
+        kind: { type: string }
+        value: { type: number }
+        unit: { type: string }
+        measuredAt: { type: string, format: date-time }
+        notes: { type: [string, 'null'] }
+    RecoveryStatus:
+      type: object
+      required: [score, status, message]
+      properties:
+        score: { type: number, description: "0-100" }
+        status: { type: string, description: "Recovered | Strained | Overreached | Unknown" }
+        message: { type: string }
+        rhr7d: { type: [number, 'null'] }
+        rhr28d: { type: [number, 'null'] }
+        hrv7d: { type: [number, 'null'] }
+        hrv28d: { type: [number, 'null'] }
+        rhrTrend: { type: [string, 'null'] }
+        hrvTrend: { type: [string, 'null'] }
+
+    # ----- Medications -----
+    Medication:
+      type: object
+      required: [id, userId, name, kind, createdAt]
+      properties:
+        id: { type: integer }
+        userId: { type: string }
+        name: { type: string }
+        kind: { type: string, description: "MEDICATION | SUPPLEMENT" }
+        dose: { type: [string, 'null'] }
+        frequency: { type: [string, 'null'] }
+        notes: { type: [string, 'null'] }
+        sourceFileId: { type: [integer, 'null'] }
+        createdAt: { type: string, format: date-time }
+    MedicationInput:
+      type: object
+      required: [name, kind]
+      properties:
+        name: { type: string, minLength: 1 }
+        kind: { type: string, description: "MEDICATION | SUPPLEMENT" }
+        dose: { type: [string, 'null'] }
+        frequency: { type: [string, 'null'] }
+        notes: { type: [string, 'null'] }
+        sourceFileId: { type: [integer, 'null'] }
+
+    # ----- Files -----
+    MedicalFile:
+      type: object
+      required: [id, userId, name, contentType, objectPath, kind, status, createdAt]
+      properties:
+        id: { type: integer }
+        userId: { type: string }
+        name: { type: string }
+        contentType: { type: string }
+        objectPath: { type: string }
+        kind: { type: string, description: "BLOOD_TEST | SUPPLEMENT_LABEL | SCAN | REPORT | OTHER" }
+        status: { type: string, description: "PENDING | PROCESSING | COMPLETE | FAILED" }
+        sizeBytes: { type: [integer, 'null'] }
+        extractedSummary: { type: [string, 'null'] }
+        extractedJson: { type: [string, 'null'], description: "JSON-encoded extracted data" }
+        errorMessage: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }
+    MedicalFileInput:
+      type: object
+      required: [name, contentType, objectPath, kind]
+      properties:
+        name: { type: string }
+        contentType: { type: string }
+        objectPath: { type: string }
+        kind: { type: string }
+        sizeBytes: { type: [integer, 'null'] }
+
+    # ----- Notes -----
+    ClinicalNote:
+      type: object
+      required: [id, userId, body, author, createdAt]
+      properties:
+        id: { type: integer }
+        userId: { type: string }
+        body: { type: string }
+        author: { type: string, description: "patient | clinician | system" }
+        tag: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }
+    ClinicalNoteInput:
+      type: object
+      required: [body]
+      properties:
+        body: { type: string, minLength: 1 }
+        author: { type: [string, 'null'] }
+        tag: { type: [string, 'null'] }
+
+    # ----- Risk -----
+    StrokeRisk:
+      type: object
+      required: [tenYearPct, twentyYearPct, model, drivers, modifiableImpact, generatedAt]
+      properties:
+        tenYearPct: { type: number }
+        twentyYearPct: { type: number }
+        model: { type: string }
+        drivers:
+          type: array
+          items:
+            $ref: "#/components/schemas/RiskDriver"
+        modifiableImpact:
+          type: array
+          items:
+            $ref: "#/components/schemas/RiskModifier"
+        notes: { type: [string, 'null'] }
+        generatedAt: { type: string, format: date-time }
+    RiskDriver:
+      type: object
+      required: [label, value, contributionPct]
+      properties:
+        label: { type: string }
+        value: { type: string }
+        contributionPct: { type: number }
+    RiskModifier:
+      type: object
+      required: [label, action, deltaPct]
+      properties:
+        label: { type: string }
+        action: { type: string }
+        deltaPct: { type: number }
+    BiologicalAge:
+      type: object
+      required: [chronologicalAge, biologicalAge, delta, model, generatedAt]
+      properties:
+        chronologicalAge: { type: number }
+        biologicalAge: { type: number }
+        delta: { type: number }
+        model: { type: string }
+        components:
+          type: array
+          items:
+            $ref: "#/components/schemas/BioAgeComponent"
+        notes: { type: [string, 'null'] }
+        generatedAt: { type: string, format: date-time }
+    BioAgeComponent:
+      type: object
+      required: [label, value, weight]
+      properties:
+        label: { type: string }
+        value: { type: string }
+        weight: { type: number }
+    Vo2Target:
+      type: object
+      required: [currentVo2, ageBand, percentile, target1y, target5y, generatedAt]
+      properties:
+        currentVo2: { type: [number, 'null'] }
+        ageBand: { type: string }
+        percentile: { type: [number, 'null'] }
+        target1y: { type: number }
+        target5y: { type: number }
+        rationale: { type: string }
+        weeklyZone2Minutes: { type: number }
+        weeklyVo2IntervalMinutes: { type: number }
+        generatedAt: { type: string, format: date-time }
+
+    # ----- Dashboard summary -----
+    DashboardSummary:
+      type: object
+      required: [counts, headline, generatedAt]
+      properties:
+        counts:
+          type: object
+          required: [biomarkers, files, medications, supplements, notes, green, amber, red]
+          properties:
+            biomarkers: { type: integer }
+            files: { type: integer }
+            medications: { type: integer }
+            supplements: { type: integer }
+            notes: { type: integer }
+            green: { type: integer }
+            amber: { type: integer }
+            red: { type: integer }
+        headline: { type: string }
+        topConcerns:
+          type: array
+          items:
+            type: string
+        topWins:
+          type: array
+          items:
+            type: string
+        recoveryStatus: { type: [string, 'null'] }
+        biologicalAgeDelta: { type: [number, 'null'] }
+        tenYearStrokeRiskPct: { type: [number, 'null'] }
+        generatedAt: { type: string, format: date-time }
+
+    # ----- Analyses -----
+    Analysis:
+      type: object
+      required: [id, userId, kind, title, markdown, createdAt]
+      properties:
+        id: { type: integer }
+        userId: { type: string }
+        kind: { type: string, description: "DOSSIER | DOCTOR_SUMMARY" }
+        title: { type: string }
+        markdown: { type: string }
+        modelUsed: { type: [string, 'null'] }
+        snapshotJson: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }
+    AnalysisGenerationInput:
+      type: object
+      required: [kind]
+      properties:
+        kind: { type: string, description: "DOSSIER | DOCTOR_SUMMARY" }
+        focus: { type: [string, 'null'], description: "Optional emphasis or question" }

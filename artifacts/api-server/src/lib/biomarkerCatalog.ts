@@ -1,0 +1,381 @@
+export interface BiomarkerCatalogEntry {
+  code: string;
+  label: string;
+  unit: string;
+  category: string;
+  description: string;
+  rationale: string;
+  sources: string;
+  greenMin: number | null;
+  greenMax: number | null;
+  amberMin: number | null;
+  amberMax: number | null;
+  triggerRule: string;
+  higherIsBetter?: boolean;
+}
+
+export const BIOMARKER_CATALOG: BiomarkerCatalogEntry[] = [
+  {
+    code: "LDL_C",
+    label: "LDL Cholesterol",
+    unit: "mg/dL",
+    category: "lipids",
+    description: "Low-density lipoprotein cholesterol — primary atherogenic particle.",
+    rationale: "Cumulative LDL exposure is causal for atherosclerotic cardiovascular disease and ischemic stroke. Lower-for-longer is the dominant longevity-cardiology recommendation.",
+    sources: "ESC/EAS 2019 Lipid Guidelines; Ference et al. JAMA 2019; Brown & Goldstein 2020.",
+    greenMin: 0,
+    greenMax: 70,
+    amberMin: 70,
+    amberMax: 100,
+    triggerRule: "If LDL-C > 100 mg/dL, escalate lipid management. If > 70 mg/dL with prior CVD/diabetes/family history, intensify therapy.",
+  },
+  {
+    code: "APOB",
+    label: "Apolipoprotein B",
+    unit: "mg/dL",
+    category: "lipids",
+    description: "Total atherogenic particle count — better risk discriminator than LDL-C.",
+    rationale: "ApoB measures every atherogenic particle (LDL, VLDL, IDL, Lp(a)). Discordance with LDL-C is common; ApoB is the single best lipid number.",
+    sources: "Sniderman et al. JAMA Cardiology 2019; Marston et al. Circulation 2022.",
+    greenMin: 0,
+    greenMax: 80,
+    amberMin: 80,
+    amberMax: 100,
+    triggerRule: "If ApoB > 100 mg/dL, treat. Target < 60 mg/dL for high-risk longevity-focused individuals.",
+  },
+  {
+    code: "LP_A",
+    label: "Lipoprotein(a)",
+    unit: "nmol/L",
+    category: "lipids",
+    description: "Genetically determined atherogenic and prothrombotic particle.",
+    rationale: "Independent causal risk factor for ASCVD, aortic stenosis, and ischemic stroke. Should be measured at least once in a lifetime.",
+    sources: "EAS 2022 Consensus Statement on Lp(a); Tsimikas Circulation 2017.",
+    greenMin: 0,
+    greenMax: 75,
+    amberMin: 75,
+    amberMax: 125,
+    triggerRule: "If Lp(a) > 125 nmol/L (~50 mg/dL), aggressively manage all other modifiable cardiovascular risks.",
+  },
+  {
+    code: "HDL_C",
+    label: "HDL Cholesterol",
+    unit: "mg/dL",
+    category: "lipids",
+    description: "High-density lipoprotein cholesterol.",
+    rationale: "Low HDL signals metabolic dysfunction. Very high HDL (>90) has paradoxically been associated with worse outcomes; aim for the sweet spot.",
+    sources: "Madsen et al. Eur Heart J 2017.",
+    greenMin: 50,
+    greenMax: 90,
+    amberMin: 40,
+    amberMax: 50,
+    triggerRule: "If HDL < 40 mg/dL, address insulin resistance, exercise volume, and triglycerides.",
+    higherIsBetter: true,
+  },
+  {
+    code: "TG",
+    label: "Triglycerides",
+    unit: "mg/dL",
+    category: "lipids",
+    description: "Fasting triglycerides.",
+    rationale: "Elevated triglycerides reflect insulin resistance and increase cardiovascular risk; very high levels also raise pancreatitis risk.",
+    sources: "AHA Scientific Statement 2011 on Triglycerides.",
+    greenMin: 0,
+    greenMax: 100,
+    amberMin: 100,
+    amberMax: 150,
+    triggerRule: "If triglycerides > 150 mg/dL, address carbohydrate intake, alcohol, and insulin resistance.",
+  },
+  {
+    code: "HBA1C",
+    label: "HbA1c",
+    unit: "%",
+    category: "glycemic",
+    description: "Glycated hemoglobin — average glycemia over ~3 months.",
+    rationale: "Strong predictor of microvascular and macrovascular complications. The longevity target sits well below the diabetes threshold.",
+    sources: "ADA Standards of Care 2024.",
+    greenMin: 4.5,
+    greenMax: 5.4,
+    amberMin: 5.4,
+    amberMax: 5.7,
+    triggerRule: "If HbA1c >= 5.7%, evaluate for prediabetes and intensify lifestyle. If >= 6.5%, treat as diabetes.",
+  },
+  {
+    code: "FASTING_GLUCOSE",
+    label: "Fasting Glucose",
+    unit: "mg/dL",
+    category: "glycemic",
+    description: "Fasting plasma glucose.",
+    rationale: "Single fasting glucose is noisier than HbA1c but useful in trend with insulin to estimate insulin resistance.",
+    sources: "ADA Standards of Care 2024.",
+    greenMin: 70,
+    greenMax: 90,
+    amberMin: 90,
+    amberMax: 100,
+    triggerRule: "If fasting glucose > 100 mg/dL, request fasting insulin and HbA1c.",
+  },
+  {
+    code: "FASTING_INSULIN",
+    label: "Fasting Insulin",
+    unit: "uIU/mL",
+    category: "glycemic",
+    description: "Fasting insulin level.",
+    rationale: "Earliest marker of insulin resistance — often elevated years before HbA1c moves.",
+    sources: "Reaven, Diabetes 1988; Kraft Diabetes Epidemic 2008.",
+    greenMin: 2,
+    greenMax: 5,
+    amberMin: 5,
+    amberMax: 10,
+    triggerRule: "If fasting insulin > 10 uIU/mL, intensify resistance training and address visceral adiposity.",
+  },
+  {
+    code: "HSCRP",
+    label: "hs-CRP",
+    unit: "mg/L",
+    category: "inflammation",
+    description: "High-sensitivity C-reactive protein — systemic inflammation.",
+    rationale: "Independent predictor of cardiovascular events and all-cause mortality.",
+    sources: "Ridker et al. NEJM 2002; CANTOS trial.",
+    greenMin: 0,
+    greenMax: 1,
+    amberMin: 1,
+    amberMax: 3,
+    triggerRule: "If hs-CRP > 3 mg/L on two occasions (no acute illness), search for source and address.",
+  },
+  {
+    code: "HOMOCYSTEINE",
+    label: "Homocysteine",
+    unit: "umol/L",
+    category: "inflammation",
+    description: "Sulfur-containing amino acid; elevation linked to vascular and cognitive disease.",
+    rationale: "Elevated homocysteine is associated with stroke and accelerated brain atrophy; methylation cofactors (B12, folate, B6) often modify it.",
+    sources: "Smith et al. PLOS One 2010 (B-vitamin trial); Homocysteine Studies Collaboration JAMA 2002.",
+    greenMin: 0,
+    greenMax: 8,
+    amberMin: 8,
+    amberMax: 12,
+    triggerRule: "If homocysteine > 12 umol/L, evaluate B12, folate, and B6 status.",
+  },
+  {
+    code: "ALT",
+    label: "ALT",
+    unit: "U/L",
+    category: "hepatic",
+    description: "Alanine aminotransferase — liver inflammation marker.",
+    rationale: "Elevated ALT is the most common screen for MASLD/NAFLD, which is itself a major longevity risk.",
+    sources: "AASLD MASLD Guidance 2023.",
+    greenMin: 0,
+    greenMax: 25,
+    amberMin: 25,
+    amberMax: 35,
+    triggerRule: "If ALT > 30 U/L (men) or > 19 U/L (women) persistently, evaluate for MASLD.",
+  },
+  {
+    code: "GGT",
+    label: "GGT",
+    unit: "U/L",
+    category: "hepatic",
+    description: "Gamma-glutamyl transferase.",
+    rationale: "Predictor of cardiometabolic and all-cause mortality independent of alcohol intake.",
+    sources: "Ruttmann et al. Circulation 2005.",
+    greenMin: 0,
+    greenMax: 25,
+    amberMin: 25,
+    amberMax: 50,
+    triggerRule: "If GGT > 30 U/L, review alcohol, hepatotoxic supplements, and metabolic health.",
+  },
+  {
+    code: "EGFR",
+    label: "eGFR",
+    unit: "mL/min/1.73m^2",
+    category: "renal",
+    description: "Estimated glomerular filtration rate.",
+    rationale: "Renal function is a powerful predictor of all-cause mortality and modifies medication dosing.",
+    sources: "KDIGO 2024 CKD Guideline.",
+    greenMin: 90,
+    greenMax: 200,
+    amberMin: 60,
+    amberMax: 90,
+    triggerRule: "If eGFR < 60 mL/min/1.73m^2, repeat and evaluate for CKD (urine ACR, ultrasound).",
+    higherIsBetter: true,
+  },
+  {
+    code: "TSH",
+    label: "TSH",
+    unit: "mIU/L",
+    category: "thyroid",
+    description: "Thyroid-stimulating hormone.",
+    rationale: "Both subclinical hypo- and hyperthyroidism are associated with adverse cardiovascular outcomes.",
+    sources: "ATA Hypothyroidism Guidelines 2014.",
+    greenMin: 0.5,
+    greenMax: 2.5,
+    amberMin: 2.5,
+    amberMax: 4.5,
+    triggerRule: "If TSH > 4.5 mIU/L, evaluate free T4 and antibodies. If < 0.4, evaluate free T4/T3.",
+  },
+  {
+    code: "VITAMIN_D",
+    label: "25-OH Vitamin D",
+    unit: "ng/mL",
+    category: "metabolic",
+    description: "25-hydroxyvitamin D — vitamin D status.",
+    rationale: "Sub-30 ng/mL associated with multiple adverse outcomes; >100 ng/mL has its own risks.",
+    sources: "Endocrine Society 2024 Vitamin D Guidelines.",
+    greenMin: 40,
+    greenMax: 80,
+    amberMin: 30,
+    amberMax: 40,
+    triggerRule: "If 25-OH-D < 30 ng/mL, supplement and recheck in 3 months.",
+    higherIsBetter: true,
+  },
+  {
+    code: "FERRITIN",
+    label: "Ferritin",
+    unit: "ng/mL",
+    category: "hematology",
+    description: "Iron storage protein.",
+    rationale: "Both deficiency and overload are associated with morbidity. Very high ferritin is also an inflammatory marker.",
+    sources: "BSH Iron Overload Guideline 2018.",
+    greenMin: 30,
+    greenMax: 200,
+    amberMin: 200,
+    amberMax: 300,
+    triggerRule: "If ferritin > 300 ng/mL (men) or > 200 ng/mL (women), evaluate for iron overload and inflammation.",
+  },
+  {
+    code: "ALBUMIN",
+    label: "Albumin",
+    unit: "g/dL",
+    category: "metabolic",
+    description: "Serum albumin — protein nutrition and inflammation marker.",
+    rationale: "Lower albumin tracks with frailty and mortality. Used in PhenoAge calculation.",
+    sources: "Levine et al. Aging 2018 (PhenoAge).",
+    greenMin: 4.5,
+    greenMax: 5.2,
+    amberMin: 4.0,
+    amberMax: 4.5,
+    triggerRule: "If albumin < 4.0 g/dL persistently, evaluate nutrition and inflammatory burden.",
+    higherIsBetter: true,
+  },
+  {
+    code: "CREATININE",
+    label: "Creatinine",
+    unit: "mg/dL",
+    category: "renal",
+    description: "Serum creatinine — used in eGFR calculation.",
+    rationale: "Used to derive eGFR. Trend over time matters more than single value.",
+    sources: "KDIGO 2024 CKD Guideline.",
+    greenMin: 0.6,
+    greenMax: 1.2,
+    amberMin: 1.2,
+    amberMax: 1.4,
+    triggerRule: "If creatinine rises by >30% from baseline, repeat and investigate.",
+  },
+  {
+    code: "WBC",
+    label: "White Blood Cell Count",
+    unit: "10^3/uL",
+    category: "hematology",
+    description: "Total leukocyte count.",
+    rationale: "Used in PhenoAge; chronically elevated WBC is associated with mortality.",
+    sources: "Levine et al. Aging 2018 (PhenoAge).",
+    greenMin: 4.0,
+    greenMax: 7.0,
+    amberMin: 7.0,
+    amberMax: 10.0,
+    triggerRule: "If WBC > 10 outside acute illness, investigate.",
+  },
+  {
+    code: "LYMPH_PCT",
+    label: "Lymphocyte %",
+    unit: "%",
+    category: "hematology",
+    description: "Lymphocyte percentage.",
+    rationale: "Used in PhenoAge; very low lymphocyte percentage tracks with poor outcomes in older adults.",
+    sources: "Levine et al. Aging 2018 (PhenoAge).",
+    greenMin: 25,
+    greenMax: 45,
+    amberMin: 18,
+    amberMax: 25,
+    triggerRule: "If lymphocyte % < 20% persistently, evaluate immune status.",
+    higherIsBetter: true,
+  },
+  {
+    code: "MCV",
+    label: "MCV",
+    unit: "fL",
+    category: "hematology",
+    description: "Mean corpuscular volume.",
+    rationale: "Used in PhenoAge.",
+    sources: "Levine et al. Aging 2018 (PhenoAge).",
+    greenMin: 82,
+    greenMax: 96,
+    amberMin: 96,
+    amberMax: 100,
+    triggerRule: "If MCV out of range, evaluate for B12/folate or hemolysis.",
+  },
+  {
+    code: "RDW",
+    label: "RDW",
+    unit: "%",
+    category: "hematology",
+    description: "Red cell distribution width.",
+    rationale: "Used in PhenoAge; elevated RDW is one of the strongest single-lab mortality predictors.",
+    sources: "Levine et al. Aging 2018 (PhenoAge).",
+    greenMin: 11.5,
+    greenMax: 13.0,
+    amberMin: 13.0,
+    amberMax: 14.5,
+    triggerRule: "If RDW > 14.5%, evaluate for nutritional deficiency or chronic disease.",
+  },
+  {
+    code: "ALK_PHOS",
+    label: "Alkaline Phosphatase",
+    unit: "U/L",
+    category: "hepatic",
+    description: "Alkaline phosphatase.",
+    rationale: "Used in PhenoAge.",
+    sources: "Levine et al. Aging 2018 (PhenoAge).",
+    greenMin: 30,
+    greenMax: 90,
+    amberMin: 90,
+    amberMax: 130,
+    triggerRule: "If ALP > 130 U/L, evaluate hepatic and bone causes.",
+  },
+];
+
+export interface ZoneClassification {
+  zone: "GREEN" | "AMBER" | "RED";
+  greenMin: number | null;
+  greenMax: number | null;
+  amberMin: number | null;
+  amberMax: number | null;
+}
+
+export function classifyZone(
+  entry: BiomarkerCatalogEntry,
+  value: number,
+): ZoneClassification {
+  const { greenMin, greenMax, amberMin, amberMax } = entry;
+  let zone: "GREEN" | "AMBER" | "RED" = "RED";
+  if (
+    greenMin !== null &&
+    greenMax !== null &&
+    value >= greenMin &&
+    value <= greenMax
+  ) {
+    zone = "GREEN";
+  } else if (
+    amberMin !== null &&
+    amberMax !== null &&
+    value >= amberMin &&
+    value <= amberMax
+  ) {
+    zone = "AMBER";
+  }
+  return { zone, greenMin, greenMax, amberMin, amberMax };
+}
+
+export function findCatalogEntry(code: string): BiomarkerCatalogEntry | undefined {
+  return BIOMARKER_CATALOG.find((e) => e.code === code);
+}
