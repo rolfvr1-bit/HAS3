@@ -10,6 +10,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { marked } from "marked";
 import jsPDF from "jspdf";
+import html2canvas from "html2canvas";
 import {
   Document,
   Packer,
@@ -429,50 +430,56 @@ export default function Dossier() {
     // causing the export to silently fail.
     const html = await marked.parse(activeDossier.markdown);
     const container = document.createElement("div");
+    // Render onscreen but invisible so html2canvas can measure the layout.
+    // (position:fixed/offscreen breaks html2canvas measurement.)
     container.style.cssText = [
-      "position:fixed",
-      "left:-10000px",
+      "position:absolute",
+      "left:0",
       "top:0",
-      "width:170mm", // A4 width minus 20mm horizontal margin
+      "width:794px", // A4 width @ 96dpi
+      "padding:48px 56px",
+      "box-sizing:border-box",
       "background:#ffffff",
       "color:#1e293b",
       "font-family:Georgia, 'Times New Roman', serif",
-      "font-size:11pt",
+      "font-size:14px",
       "line-height:1.55",
-      "padding:0",
+      "z-index:-1",
+      "visibility:hidden",
+      "pointer-events:none",
     ].join(";");
 
     const safeDate = new Date(activeDossier.createdAt).toLocaleDateString();
     const inlineStyles = `
       <style>
-        .lng-pdf h1 { font-family: Georgia, serif; color: #0f172a; font-size: 22pt; font-weight: 600; margin: 18pt 0 10pt; }
-        .lng-pdf h2 { font-family: Georgia, serif; color: #0f172a; font-size: 16pt; font-weight: 600; margin: 16pt 0 8pt; border-bottom: 1px solid #e2e8f0; padding-bottom: 4pt; }
-        .lng-pdf h3 { font-family: Georgia, serif; color: #1e293b; font-size: 13pt; font-weight: 600; margin: 12pt 0 6pt; }
-        .lng-pdf h4 { font-family: Georgia, serif; color: #334155; font-size: 11pt; font-weight: 600; margin: 10pt 0 4pt; }
-        .lng-pdf p { margin: 0 0 8pt; color: #334155; font-family: Helvetica, Arial, sans-serif; }
-        .lng-pdf ul, .lng-pdf ol { margin: 0 0 10pt 18pt; padding: 0; color: #334155; font-family: Helvetica, Arial, sans-serif; }
-        .lng-pdf li { margin: 0 0 4pt; }
+        .lng-pdf h1 { font-family: Georgia, serif; color: #0f172a; font-size: 28px; font-weight: 600; margin: 24px 0 14px; }
+        .lng-pdf h2 { font-family: Georgia, serif; color: #0f172a; font-size: 21px; font-weight: 600; margin: 22px 0 10px; border-bottom: 1px solid #e2e8f0; padding-bottom: 5px; }
+        .lng-pdf h3 { font-family: Georgia, serif; color: #1e293b; font-size: 17px; font-weight: 600; margin: 18px 0 8px; }
+        .lng-pdf h4 { font-family: Georgia, serif; color: #334155; font-size: 15px; font-weight: 600; margin: 14px 0 6px; }
+        .lng-pdf p { margin: 0 0 10px; color: #334155; font-family: Helvetica, Arial, sans-serif; }
+        .lng-pdf ul, .lng-pdf ol { margin: 0 0 12px 22px; padding: 0; color: #334155; font-family: Helvetica, Arial, sans-serif; }
+        .lng-pdf li { margin: 0 0 5px; }
         .lng-pdf strong { color: #0f172a; font-weight: 600; }
         .lng-pdf em { color: #475569; font-style: italic; }
-        .lng-pdf code { background: #f1f5f9; color: #0f172a; padding: 1pt 4pt; border-radius: 2pt; font-family: 'Courier New', monospace; font-size: 10pt; }
-        .lng-pdf pre { background: #f8fafc; color: #0f172a; padding: 8pt; border-radius: 3pt; font-family: 'Courier New', monospace; font-size: 9pt; overflow: hidden; white-space: pre-wrap; word-wrap: break-word; }
-        .lng-pdf blockquote { border-left: 3pt solid #cbd5e1; margin: 8pt 0; padding: 4pt 12pt; color: #475569; font-style: italic; background: #f8fafc; }
-        .lng-pdf table { border-collapse: collapse; width: 100%; margin: 8pt 0; font-family: Helvetica, Arial, sans-serif; font-size: 10pt; }
-        .lng-pdf th, .lng-pdf td { border: 1px solid #cbd5e1; padding: 4pt 6pt; text-align: left; vertical-align: top; }
+        .lng-pdf code { background: #f1f5f9; color: #0f172a; padding: 1px 4px; border-radius: 2px; font-family: 'Courier New', monospace; font-size: 13px; }
+        .lng-pdf pre { background: #f8fafc; color: #0f172a; padding: 10px; border-radius: 3px; font-family: 'Courier New', monospace; font-size: 12px; white-space: pre-wrap; word-wrap: break-word; }
+        .lng-pdf blockquote { border-left: 3px solid #cbd5e1; margin: 10px 0; padding: 6px 14px; color: #475569; font-style: italic; background: #f8fafc; }
+        .lng-pdf table { border-collapse: collapse; width: 100%; margin: 10px 0; font-family: Helvetica, Arial, sans-serif; font-size: 13px; }
+        .lng-pdf th, .lng-pdf td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; vertical-align: top; }
         .lng-pdf th { background: #f1f5f9; font-weight: 600; color: #0f172a; }
-        .lng-pdf hr { border: none; border-top: 1px solid #e2e8f0; margin: 12pt 0; }
+        .lng-pdf hr { border: none; border-top: 1px solid #e2e8f0; margin: 16px 0; }
         .lng-pdf a { color: #2563eb; text-decoration: none; }
       </style>
     `;
     container.innerHTML = `
       ${inlineStyles}
       <div class="lng-pdf">
-        <div style="text-align:center; border-bottom:2px solid #cbd5e1; padding-bottom:14pt; margin-bottom:18pt;">
-          <div style="font-family:Georgia, serif; color:#0f172a; font-size:24pt; font-weight:600;">Clinical Longevity Dossier</div>
-          <div style="color:#64748b; margin-top:6pt; font-size:10pt; font-family:Helvetica, Arial, sans-serif;">Generated ${safeDate}</div>
+        <div style="text-align:center; border-bottom:2px solid #cbd5e1; padding-bottom:18px; margin-bottom:24px;">
+          <div style="font-family:Georgia, serif; color:#0f172a; font-size:30px; font-weight:600;">Clinical Longevity Dossier</div>
+          <div style="color:#64748b; margin-top:8px; font-size:13px; font-family:Helvetica, Arial, sans-serif;">Generated ${safeDate}</div>
         </div>
         ${html}
-        <div style="margin-top:28pt; padding-top:10pt; border-top:1px solid #e2e8f0; font-size:8pt; color:#64748b; text-align:center; font-style:italic; font-family:Helvetica, Arial, sans-serif;">
+        <div style="margin-top:36px; padding-top:14px; border-top:1px solid #e2e8f0; font-size:10px; color:#64748b; text-align:center; font-style:italic; font-family:Helvetica, Arial, sans-serif;">
           This document is for educational purposes and clinical decision support only. It does not constitute medical advice and is not a substitute for evaluation by a licensed clinician. Discuss all findings with your doctor before acting on them.
         </div>
       </div>
@@ -480,22 +487,51 @@ export default function Dossier() {
     document.body.appendChild(container);
 
     try {
-      const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-      // jsPDF.html handles automatic pagination across multiple pages.
-      await pdf.html(container, {
-        x: 20,
-        y: 20,
-        width: 170,
-        windowWidth: container.scrollWidth || 800,
-        autoPaging: "text",
-        margin: [20, 20, 20, 20],
-        html2canvas: {
-          scale: 0.4,
-          useCORS: true,
-          backgroundColor: "#ffffff",
-          logging: false,
-        },
+      // Wait one frame so the browser lays out the element before we capture it.
+      await new Promise<void>((r) => requestAnimationFrame(() => r()));
+
+      const canvas = await html2canvas(container, {
+        scale: 1.5,
+        backgroundColor: "#ffffff",
+        useCORS: true,
+        logging: false,
+        windowWidth: container.scrollWidth,
+        windowHeight: container.scrollHeight,
       });
+
+      if (canvas.width === 0 || canvas.height === 0) {
+        throw new Error("Captured canvas is empty.");
+      }
+
+      const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+      const pageWmm = pdf.internal.pageSize.getWidth();
+      const pageHmm = pdf.internal.pageSize.getHeight();
+      const pxPerMm = canvas.width / pageWmm;
+      const pageHpx = Math.floor(pageHmm * pxPerMm);
+
+      // Slice the captured canvas vertically into page-sized chunks and add
+      // each as its own page. Avoids browser canvas size limits and guarantees
+      // every page is fully drawn.
+      let yOffset = 0;
+      let pageIndex = 0;
+      while (yOffset < canvas.height) {
+        const sliceHeight = Math.min(pageHpx, canvas.height - yOffset);
+        const slice = document.createElement("canvas");
+        slice.width = canvas.width;
+        slice.height = sliceHeight;
+        const ctx = slice.getContext("2d");
+        if (!ctx) throw new Error("Could not get 2D context for slice.");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, slice.width, slice.height);
+        ctx.drawImage(canvas, 0, yOffset, canvas.width, sliceHeight, 0, 0, canvas.width, sliceHeight);
+        const sliceData = slice.toDataURL("image/jpeg", 0.92);
+        const sliceHmm = sliceHeight / pxPerMm;
+        if (pageIndex > 0) pdf.addPage();
+        pdf.addImage(sliceData, "JPEG", 0, 0, pageWmm, sliceHmm);
+        yOffset += sliceHeight;
+        pageIndex++;
+      }
+
       pdf.save(`Dossier_${new Date(activeDossier.createdAt).toISOString().split("T")[0]}.pdf`);
       toast({ title: "PDF Export Complete" });
     } catch (e) {

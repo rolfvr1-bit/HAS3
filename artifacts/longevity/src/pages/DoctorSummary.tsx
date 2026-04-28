@@ -7,6 +7,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { marked } from "marked";
 import jsPDF from "jspdf";
+import html2canvas from "html2canvas";
 
 export default function DoctorSummary() {
   const { data: summary, isLoading, isError } = useGetLatestAnalysis({ kind: "DOCTOR_SUMMARY" });
@@ -37,34 +38,39 @@ export default function DoctorSummary() {
     const html = await marked.parse(summary.markdown);
     const container = document.createElement("div");
     container.style.cssText = [
-      "position:fixed",
-      "left:-10000px",
+      "position:absolute",
+      "left:0",
       "top:0",
-      "width:180mm", // A4 width minus 15mm horizontal margin
+      "width:794px", // A4 width @ 96dpi
+      "min-height:1123px", // A4 height @ 96dpi (one page)
+      "padding:48px 56px",
+      "box-sizing:border-box",
       "background:#ffffff",
       "color:#1e293b",
       "font-family:Helvetica, Arial, sans-serif",
-      "font-size:9.5pt",
+      "font-size:12px",
       "line-height:1.4",
-      "padding:0",
+      "z-index:-1",
+      "visibility:hidden",
+      "pointer-events:none",
     ].join(";");
 
     const inlineStyles = `
       <style>
-        .lng-pdf h1 { font-family: Georgia, serif; color: #0f172a; font-size: 16pt; font-weight: 600; margin: 6pt 0 6pt; border-bottom: 1pt solid #cbd5e1; padding-bottom: 3pt; }
-        .lng-pdf h2 { font-family: Georgia, serif; color: #0f172a; font-size: 12pt; font-weight: 600; margin: 8pt 0 4pt; }
-        .lng-pdf h3 { font-family: Georgia, serif; color: #1e293b; font-size: 10.5pt; font-weight: 600; margin: 6pt 0 3pt; }
-        .lng-pdf h4 { font-family: Georgia, serif; color: #334155; font-size: 9.5pt; font-weight: 600; margin: 5pt 0 2pt; }
-        .lng-pdf p { margin: 0 0 4pt; color: #334155; }
-        .lng-pdf ul, .lng-pdf ol { margin: 0 0 4pt 14pt; padding: 0; color: #334155; }
-        .lng-pdf li { margin: 0 0 2pt; }
+        .lng-pdf h1 { font-family: Georgia, serif; color: #0f172a; font-size: 22px; font-weight: 600; margin: 6px 0 8px; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px; }
+        .lng-pdf h2 { font-family: Georgia, serif; color: #0f172a; font-size: 16px; font-weight: 600; margin: 12px 0 6px; }
+        .lng-pdf h3 { font-family: Georgia, serif; color: #1e293b; font-size: 14px; font-weight: 600; margin: 10px 0 4px; }
+        .lng-pdf h4 { font-family: Georgia, serif; color: #334155; font-size: 12px; font-weight: 600; margin: 8px 0 3px; }
+        .lng-pdf p { margin: 0 0 6px; color: #334155; }
+        .lng-pdf ul, .lng-pdf ol { margin: 0 0 6px 18px; padding: 0; color: #334155; }
+        .lng-pdf li { margin: 0 0 3px; }
         .lng-pdf strong { color: #0f172a; font-weight: 600; }
         .lng-pdf em { color: #475569; font-style: italic; }
-        .lng-pdf code { background: #f1f5f9; color: #0f172a; padding: 0.5pt 3pt; border-radius: 2pt; font-family: 'Courier New', monospace; font-size: 8.5pt; }
-        .lng-pdf table { border-collapse: collapse; width: 100%; margin: 4pt 0; font-size: 8.5pt; }
-        .lng-pdf th, .lng-pdf td { border: 0.5pt solid #cbd5e1; padding: 2pt 4pt; text-align: left; vertical-align: top; }
+        .lng-pdf code { background: #f1f5f9; color: #0f172a; padding: 1px 3px; border-radius: 2px; font-family: 'Courier New', monospace; font-size: 11px; }
+        .lng-pdf table { border-collapse: collapse; width: 100%; margin: 6px 0; font-size: 11px; }
+        .lng-pdf th, .lng-pdf td { border: 1px solid #cbd5e1; padding: 3px 5px; text-align: left; vertical-align: top; }
         .lng-pdf th { background: #f1f5f9; font-weight: 600; color: #0f172a; }
-        .lng-pdf hr { border: none; border-top: 0.5pt solid #e2e8f0; margin: 6pt 0; }
+        .lng-pdf hr { border: none; border-top: 1px solid #e2e8f0; margin: 8px 0; }
         .lng-pdf a { color: #2563eb; text-decoration: none; }
       </style>
     `;
@@ -72,7 +78,7 @@ export default function DoctorSummary() {
       ${inlineStyles}
       <div class="lng-pdf">
         ${html}
-        <div style="margin-top:14pt; padding-top:6pt; border-top:0.5pt solid #cbd5e1; font-size:7pt; color:#64748b; text-align:center; font-style:italic;">
+        <div style="margin-top:18px; padding-top:8px; border-top:1px solid #cbd5e1; font-size:9px; color:#64748b; text-align:center; font-style:italic;">
           This document is for educational purposes and clinical decision support only. It does not constitute medical advice and is not a substitute for evaluation by a licensed clinician. Discuss all findings with your doctor before acting on them.
         </div>
       </div>
@@ -80,21 +86,47 @@ export default function DoctorSummary() {
     document.body.appendChild(container);
 
     try {
-      const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-      await pdf.html(container, {
-        x: 15,
-        y: 15,
-        width: 180,
-        windowWidth: container.scrollWidth || 800,
-        autoPaging: "text",
-        margin: [15, 15, 15, 15],
-        html2canvas: {
-          scale: 0.45,
-          useCORS: true,
-          backgroundColor: "#ffffff",
-          logging: false,
-        },
+      await new Promise<void>((r) => requestAnimationFrame(() => r()));
+
+      const canvas = await html2canvas(container, {
+        scale: 1.5,
+        backgroundColor: "#ffffff",
+        useCORS: true,
+        logging: false,
+        windowWidth: container.scrollWidth,
+        windowHeight: container.scrollHeight,
       });
+
+      if (canvas.width === 0 || canvas.height === 0) {
+        throw new Error("Captured canvas is empty.");
+      }
+
+      const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+      const pageWmm = pdf.internal.pageSize.getWidth();
+      const pageHmm = pdf.internal.pageSize.getHeight();
+      const pxPerMm = canvas.width / pageWmm;
+      const pageHpx = Math.floor(pageHmm * pxPerMm);
+
+      let yOffset = 0;
+      let pageIndex = 0;
+      while (yOffset < canvas.height) {
+        const sliceHeight = Math.min(pageHpx, canvas.height - yOffset);
+        const slice = document.createElement("canvas");
+        slice.width = canvas.width;
+        slice.height = sliceHeight;
+        const ctx = slice.getContext("2d");
+        if (!ctx) throw new Error("Could not get 2D context for slice.");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, slice.width, slice.height);
+        ctx.drawImage(canvas, 0, yOffset, canvas.width, sliceHeight, 0, 0, canvas.width, sliceHeight);
+        const sliceData = slice.toDataURL("image/jpeg", 0.92);
+        const sliceHmm = sliceHeight / pxPerMm;
+        if (pageIndex > 0) pdf.addPage();
+        pdf.addImage(sliceData, "JPEG", 0, 0, pageWmm, sliceHmm);
+        yOffset += sliceHeight;
+        pageIndex++;
+      }
+
       pdf.save(`DoctorSummary_${new Date().toISOString().split("T")[0]}.pdf`);
       toast({ title: "PDF Export Complete" });
     } catch (e) {
