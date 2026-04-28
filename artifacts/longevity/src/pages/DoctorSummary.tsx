@@ -6,7 +6,6 @@ import { FileText, Download, Loader2, RefreshCw } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { marked } from "marked";
-import html2canvas from "html2canvas";
 import jsPDF from "jspdf";
 
 export default function DoctorSummary() {
@@ -30,47 +29,83 @@ export default function DoctorSummary() {
   const handleExportPDF = async () => {
     if (!summary?.markdown) return;
     toast({ title: "Generating PDF...", description: "This may take a moment." });
-    
-    const div = document.createElement("div");
-    // Strict A4 styling for rendering
-    div.className = "prose prose-slate max-w-none bg-white";
-    div.style.width = "210mm"; 
-    div.style.minHeight = "297mm"; 
-    div.style.padding = "15mm";
-    div.style.position = "absolute";
-    div.style.left = "-9999px";
-    div.style.top = "0";
-    div.style.boxSizing = "border-box";
-    div.style.fontSize = "12px"; // Compact font to ensure it fits one page
-    
+
+    // Build a fully self-contained, inline-styled HTML node. We avoid Tailwind
+    // classes here because Tailwind v4 emits oklch() colors that html2canvas
+    // (used by jsPDF.html under the hood) cannot parse, which was causing the
+    // export to silently fail.
     const html = await marked.parse(summary.markdown);
-    
-    div.innerHTML = `
-      <div style="font-family: Inter, sans-serif; color: #1e293b; line-height: 1.5;">
+    const container = document.createElement("div");
+    container.style.cssText = [
+      "position:fixed",
+      "left:-10000px",
+      "top:0",
+      "width:180mm", // A4 width minus 15mm horizontal margin
+      "background:#ffffff",
+      "color:#1e293b",
+      "font-family:Helvetica, Arial, sans-serif",
+      "font-size:9.5pt",
+      "line-height:1.4",
+      "padding:0",
+    ].join(";");
+
+    const inlineStyles = `
+      <style>
+        .lng-pdf h1 { font-family: Georgia, serif; color: #0f172a; font-size: 16pt; font-weight: 600; margin: 6pt 0 6pt; border-bottom: 1pt solid #cbd5e1; padding-bottom: 3pt; }
+        .lng-pdf h2 { font-family: Georgia, serif; color: #0f172a; font-size: 12pt; font-weight: 600; margin: 8pt 0 4pt; }
+        .lng-pdf h3 { font-family: Georgia, serif; color: #1e293b; font-size: 10.5pt; font-weight: 600; margin: 6pt 0 3pt; }
+        .lng-pdf h4 { font-family: Georgia, serif; color: #334155; font-size: 9.5pt; font-weight: 600; margin: 5pt 0 2pt; }
+        .lng-pdf p { margin: 0 0 4pt; color: #334155; }
+        .lng-pdf ul, .lng-pdf ol { margin: 0 0 4pt 14pt; padding: 0; color: #334155; }
+        .lng-pdf li { margin: 0 0 2pt; }
+        .lng-pdf strong { color: #0f172a; font-weight: 600; }
+        .lng-pdf em { color: #475569; font-style: italic; }
+        .lng-pdf code { background: #f1f5f9; color: #0f172a; padding: 0.5pt 3pt; border-radius: 2pt; font-family: 'Courier New', monospace; font-size: 8.5pt; }
+        .lng-pdf table { border-collapse: collapse; width: 100%; margin: 4pt 0; font-size: 8.5pt; }
+        .lng-pdf th, .lng-pdf td { border: 0.5pt solid #cbd5e1; padding: 2pt 4pt; text-align: left; vertical-align: top; }
+        .lng-pdf th { background: #f1f5f9; font-weight: 600; color: #0f172a; }
+        .lng-pdf hr { border: none; border-top: 0.5pt solid #e2e8f0; margin: 6pt 0; }
+        .lng-pdf a { color: #2563eb; text-decoration: none; }
+      </style>
+    `;
+    container.innerHTML = `
+      ${inlineStyles}
+      <div class="lng-pdf">
         ${html}
-      </div>
-      <div style="margin-top: 30px; padding-top: 15px; border-top: 1px solid #cbd5e1; font-size: 9px; color: #64748b; text-align: center;">
-        This document is for educational purposes and clinical decision support only. It does not constitute medical advice and is not a substitute for evaluation by a licensed clinician. Discuss all findings with your doctor before acting on them.
+        <div style="margin-top:14pt; padding-top:6pt; border-top:0.5pt solid #cbd5e1; font-size:7pt; color:#64748b; text-align:center; font-style:italic;">
+          This document is for educational purposes and clinical decision support only. It does not constitute medical advice and is not a substitute for evaluation by a licensed clinician. Discuss all findings with your doctor before acting on them.
+        </div>
       </div>
     `;
-    
-    document.body.appendChild(div);
+    document.body.appendChild(container);
 
     try {
-      const canvas = await html2canvas(div, { scale: 2, useCORS: true });
-      const imgData = canvas.toDataURL("image/png");
       const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-      
-      const pdfWidth = pdf.internal.pageSize.getWidth();
-      const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
-      
-      pdf.addImage(imgData, "PNG", 0, 0, pdfWidth, pdfHeight);
-      pdf.save(`DoctorSummary_${new Date().toISOString().split('T')[0]}.pdf`);
+      await pdf.html(container, {
+        x: 15,
+        y: 15,
+        width: 180,
+        windowWidth: container.scrollWidth || 800,
+        autoPaging: "text",
+        margin: [15, 15, 15, 15],
+        html2canvas: {
+          scale: 0.45,
+          useCORS: true,
+          backgroundColor: "#ffffff",
+          logging: false,
+        },
+      });
+      pdf.save(`DoctorSummary_${new Date().toISOString().split("T")[0]}.pdf`);
       toast({ title: "PDF Export Complete" });
     } catch (e) {
-      toast({ title: "Export Failed", description: "Could not generate PDF.", variant: "destructive" });
+      console.error("Doctor summary PDF export failed:", e);
+      toast({
+        title: "Export Failed",
+        description: e instanceof Error ? e.message : "Could not generate PDF.",
+        variant: "destructive",
+      });
     } finally {
-      document.body.removeChild(div);
+      if (container.parentNode) container.parentNode.removeChild(container);
     }
   };
 

@@ -9,7 +9,6 @@ import { FileText, Download, Loader2, Sparkles } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { marked } from "marked";
-import html2canvas from "html2canvas";
 import jsPDF from "jspdf";
 import { Document, Packer, Paragraph, TextRun } from "docx";
 import { saveAs } from "file-saver";
@@ -46,62 +45,91 @@ export default function Dossier() {
   const handleExportPDF = async () => {
     if (!activeDossier?.markdown) return;
     toast({ title: "Generating PDF...", description: "This may take a moment." });
-    
-    // Create a hidden div to render markdown to HTML
-    const div = document.createElement("div");
-    // Apply clinical styling directly to the container
-    div.className = "prose prose-slate max-w-none bg-white p-12";
-    div.style.width = "210mm"; // A4 width
-    div.style.position = "absolute";
-    div.style.left = "-9999px";
-    div.style.top = "0";
-    
-    // Convert markdown to HTML safely
+
+    // Build a fully self-contained, inline-styled HTML node. We deliberately
+    // avoid Tailwind classes here because Tailwind v4 emits oklch() colors that
+    // html2canvas (used by jsPDF.html under the hood) cannot parse, which was
+    // causing the export to silently fail.
     const html = await marked.parse(activeDossier.markdown);
-    
-    div.innerHTML = `
-      <div style="text-align: center; border-bottom: 2px solid #e2e8f0; padding-bottom: 20px; margin-bottom: 30px;">
-        <h1 style="font-family: Georgia, serif; color: #0f172a; margin: 0;">Clinical Longevity Dossier</h1>
-        <p style="color: #64748b; margin-top: 10px;">Generated ${new Date(activeDossier.createdAt).toLocaleDateString()}</p>
-      </div>
-      <div style="font-family: Inter, sans-serif; color: #334155; line-height: 1.6;">
+    const container = document.createElement("div");
+    container.style.cssText = [
+      "position:fixed",
+      "left:-10000px",
+      "top:0",
+      "width:170mm", // A4 width minus 20mm horizontal margin
+      "background:#ffffff",
+      "color:#1e293b",
+      "font-family:Georgia, 'Times New Roman', serif",
+      "font-size:11pt",
+      "line-height:1.55",
+      "padding:0",
+    ].join(";");
+
+    const safeDate = new Date(activeDossier.createdAt).toLocaleDateString();
+    const inlineStyles = `
+      <style>
+        .lng-pdf h1 { font-family: Georgia, serif; color: #0f172a; font-size: 22pt; font-weight: 600; margin: 18pt 0 10pt; }
+        .lng-pdf h2 { font-family: Georgia, serif; color: #0f172a; font-size: 16pt; font-weight: 600; margin: 16pt 0 8pt; border-bottom: 1px solid #e2e8f0; padding-bottom: 4pt; }
+        .lng-pdf h3 { font-family: Georgia, serif; color: #1e293b; font-size: 13pt; font-weight: 600; margin: 12pt 0 6pt; }
+        .lng-pdf h4 { font-family: Georgia, serif; color: #334155; font-size: 11pt; font-weight: 600; margin: 10pt 0 4pt; }
+        .lng-pdf p { margin: 0 0 8pt; color: #334155; font-family: Helvetica, Arial, sans-serif; }
+        .lng-pdf ul, .lng-pdf ol { margin: 0 0 10pt 18pt; padding: 0; color: #334155; font-family: Helvetica, Arial, sans-serif; }
+        .lng-pdf li { margin: 0 0 4pt; }
+        .lng-pdf strong { color: #0f172a; font-weight: 600; }
+        .lng-pdf em { color: #475569; font-style: italic; }
+        .lng-pdf code { background: #f1f5f9; color: #0f172a; padding: 1pt 4pt; border-radius: 2pt; font-family: 'Courier New', monospace; font-size: 10pt; }
+        .lng-pdf pre { background: #f8fafc; color: #0f172a; padding: 8pt; border-radius: 3pt; font-family: 'Courier New', monospace; font-size: 9pt; overflow: hidden; white-space: pre-wrap; word-wrap: break-word; }
+        .lng-pdf blockquote { border-left: 3pt solid #cbd5e1; margin: 8pt 0; padding: 4pt 12pt; color: #475569; font-style: italic; background: #f8fafc; }
+        .lng-pdf table { border-collapse: collapse; width: 100%; margin: 8pt 0; font-family: Helvetica, Arial, sans-serif; font-size: 10pt; }
+        .lng-pdf th, .lng-pdf td { border: 1px solid #cbd5e1; padding: 4pt 6pt; text-align: left; vertical-align: top; }
+        .lng-pdf th { background: #f1f5f9; font-weight: 600; color: #0f172a; }
+        .lng-pdf hr { border: none; border-top: 1px solid #e2e8f0; margin: 12pt 0; }
+        .lng-pdf a { color: #2563eb; text-decoration: none; }
+      </style>
+    `;
+    container.innerHTML = `
+      ${inlineStyles}
+      <div class="lng-pdf">
+        <div style="text-align:center; border-bottom:2px solid #cbd5e1; padding-bottom:14pt; margin-bottom:18pt;">
+          <div style="font-family:Georgia, serif; color:#0f172a; font-size:24pt; font-weight:600;">Clinical Longevity Dossier</div>
+          <div style="color:#64748b; margin-top:6pt; font-size:10pt; font-family:Helvetica, Arial, sans-serif;">Generated ${safeDate}</div>
+        </div>
         ${html}
-      </div>
-      <div style="margin-top: 50px; padding-top: 20px; border-top: 1px solid #e2e8f0; font-size: 10px; color: #94a3b8; text-align: center;">
-        This document is for educational purposes and clinical decision support only. It does not constitute medical advice and is not a substitute for evaluation by a licensed clinician. Discuss all findings with your doctor before acting on them.
+        <div style="margin-top:28pt; padding-top:10pt; border-top:1px solid #e2e8f0; font-size:8pt; color:#64748b; text-align:center; font-style:italic; font-family:Helvetica, Arial, sans-serif;">
+          This document is for educational purposes and clinical decision support only. It does not constitute medical advice and is not a substitute for evaluation by a licensed clinician. Discuss all findings with your doctor before acting on them.
+        </div>
       </div>
     `;
-    
-    document.body.appendChild(div);
+    document.body.appendChild(container);
 
     try {
-      const canvas = await html2canvas(div, { scale: 2, useCORS: true });
-      const imgData = canvas.toDataURL("image/png");
       const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-      
-      const pdfWidth = pdf.internal.pageSize.getWidth();
-      const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
-      
-      let heightLeft = pdfHeight;
-      let position = 0;
-      const pageHeight = pdf.internal.pageSize.getHeight();
-
-      pdf.addImage(imgData, "PNG", 0, position, pdfWidth, pdfHeight);
-      heightLeft -= pageHeight;
-
-      while (heightLeft >= 0) {
-        position = heightLeft - pdfHeight;
-        pdf.addPage();
-        pdf.addImage(imgData, "PNG", 0, position, pdfWidth, pdfHeight);
-        heightLeft -= pageHeight;
-      }
-
-      pdf.save(`Dossier_${new Date(activeDossier.createdAt).toISOString().split('T')[0]}.pdf`);
+      // jsPDF.html handles automatic pagination across multiple pages.
+      await pdf.html(container, {
+        x: 20,
+        y: 20,
+        width: 170,
+        windowWidth: container.scrollWidth || 800,
+        autoPaging: "text",
+        margin: [20, 20, 20, 20],
+        html2canvas: {
+          scale: 0.4,
+          useCORS: true,
+          backgroundColor: "#ffffff",
+          logging: false,
+        },
+      });
+      pdf.save(`Dossier_${new Date(activeDossier.createdAt).toISOString().split("T")[0]}.pdf`);
       toast({ title: "PDF Export Complete" });
     } catch (e) {
-      toast({ title: "Export Failed", description: "Could not generate PDF.", variant: "destructive" });
+      console.error("Dossier PDF export failed:", e);
+      toast({
+        title: "Export Failed",
+        description: e instanceof Error ? e.message : "Could not generate PDF.",
+        variant: "destructive",
+      });
     } finally {
-      document.body.removeChild(div);
+      if (container.parentNode) container.parentNode.removeChild(container);
     }
   };
 
