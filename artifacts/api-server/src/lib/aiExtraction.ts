@@ -81,7 +81,7 @@ export async function extractFromFile(
         ? "Extract every biomarker value present in this blood-test report. Match each to the allowed code list. Convert units."
         : kind === "SCAN"
           ? "Summarize this medical scan or report and extract any biomarker values or medications mentioned."
-          : "Summarize this report and extract any biomarker values or medications mentioned.";
+          : "Inspect this document and auto-detect what it is. If it appears to be a blood test or lab report, extract every biomarker value from it (matched to the allowed code list, units converted). If it appears to be a supplement bottle, supplement label, or medication packaging, extract every product on it (set kind to SUPPLEMENT for nutraceuticals/vitamins/minerals/herbs, or MEDICATION for prescription drugs). If it is a clinical letter, scan, or mixed report, do BOTH: extract any biomarkers AND any medications/supplements you see. Always populate the summary field with what kind of document this is and what you extracted.";
 
   const isImage = contentType.startsWith("image/");
   const isPdf = contentType === "application/pdf";
