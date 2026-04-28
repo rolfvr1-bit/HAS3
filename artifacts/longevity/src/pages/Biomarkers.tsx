@@ -1,12 +1,13 @@
 import { useState } from "react";
-import { 
-  useGetLatestBiomarkers, 
-  useListBiomarkerCatalog, 
-  useCreateBiomarkerReading, 
+import {
+  useGetLatestBiomarkers,
+  useListBiomarkerCatalog,
+  useCreateBiomarkerReading,
   useListBiomarkerReadings,
   useDeleteBiomarkerReading,
-  getGetLatestBiomarkersQueryKey, 
-  getListBiomarkerReadingsQueryKey 
+  getGetLatestBiomarkersQueryKey,
+  getListBiomarkerReadingsQueryKey,
+  type BiomarkerCatalogItem,
 } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -21,7 +22,7 @@ import * as z from "zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Search, Download, Trash2, LineChart as LineChartIcon } from "lucide-react";
+import { Plus, Search, Download, Trash2, LineChart as LineChartIcon, Info, BookOpen } from "lucide-react";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine } from "recharts";
 
 const addReadingSchema = z.object({
@@ -41,6 +42,199 @@ function ZoneChip({ zone }: { zone: string }) {
   return <Badge variant="outline">Unknown</Badge>;
 }
 
+function formatRange(min: number | null | undefined, max: number | null | undefined, unit: string): string {
+  if (min == null && max == null) return "Not defined";
+  if (min != null && max != null) return `${min} - ${max} ${unit}`;
+  if (max != null) return `Up to ${max} ${unit}`;
+  if (min != null) return `${min}+ ${unit}`;
+  return "Not defined";
+}
+
+function BiomarkerInfoDialog({
+  open,
+  onOpenChange,
+  entry,
+}: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  entry: BiomarkerCatalogItem | undefined;
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto" data-testid="dialog-biomarker-info">
+        {entry ? (
+          <>
+            <DialogHeader>
+              <div className="flex items-center gap-3 flex-wrap">
+                <DialogTitle className="text-2xl font-serif font-medium">{entry.label}</DialogTitle>
+                <Badge variant="outline" className="text-xs">{entry.code}</Badge>
+                <Badge variant="outline" className="text-xs capitalize">{entry.category}</Badge>
+              </div>
+              {entry.description && (
+                <p className="text-sm text-muted-foreground pt-2 leading-relaxed">{entry.description}</p>
+              )}
+            </DialogHeader>
+
+            <div className="space-y-5 pt-2">
+              {entry.rationale && (
+                <section data-testid="info-rationale">
+                  <h4 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground mb-2">
+                    Why it matters for longevity
+                  </h4>
+                  <p className="text-sm leading-relaxed">{entry.rationale}</p>
+                </section>
+              )}
+
+              <section>
+                <h4 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground mb-2">
+                  Target zones
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="rounded-md border border-success/30 bg-success/5 p-3">
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className="h-2 w-2 rounded-full bg-success" />
+                      <span className="text-xs font-semibold uppercase text-success">Optimal</span>
+                    </div>
+                    <p className="text-sm font-medium">{formatRange(entry.greenMin, entry.greenMax, entry.unit)}</p>
+                  </div>
+                  <div className="rounded-md border border-warning/30 bg-warning/5 p-3">
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className="h-2 w-2 rounded-full bg-warning" />
+                      <span className="text-xs font-semibold uppercase text-warning">Monitor</span>
+                    </div>
+                    <p className="text-sm font-medium">{formatRange(entry.amberMin, entry.amberMax, entry.unit)}</p>
+                  </div>
+                </div>
+              </section>
+
+              {entry.triggerRule && (
+                <section>
+                  <h4 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground mb-2">
+                    When to act
+                  </h4>
+                  <p className="text-sm leading-relaxed">{entry.triggerRule}</p>
+                </section>
+              )}
+
+              {entry.sources && (
+                <section>
+                  <h4 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground mb-2">
+                    Evidence base
+                  </h4>
+                  <p className="text-xs leading-relaxed text-muted-foreground italic">{entry.sources}</p>
+                </section>
+              )}
+
+              <p className="text-xs text-muted-foreground border-t border-border/40 pt-3 leading-relaxed">
+                Educational reference only. Target ranges are evidence-informed for healthy adults focused on longevity
+                and may differ from standard lab "normal" ranges. Always interpret results with a qualified clinician
+                who knows your full history.
+              </p>
+            </div>
+          </>
+        ) : (
+          <DialogHeader>
+            <DialogTitle>Biomarker</DialogTitle>
+          </DialogHeader>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function BiomarkerLibraryDialog({
+  open,
+  onOpenChange,
+  catalog,
+  onSelect,
+}: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  catalog: BiomarkerCatalogItem[] | undefined;
+  onSelect: (code: string) => void;
+}) {
+  const [q, setQ] = useState("");
+  const items = (catalog ?? []).filter((c) => {
+    const term = q.trim().toLowerCase();
+    if (!term) return true;
+    return (
+      c.label.toLowerCase().includes(term) ||
+      c.code.toLowerCase().includes(term) ||
+      (c.category ?? "").toLowerCase().includes(term) ||
+      (c.description ?? "").toLowerCase().includes(term)
+    );
+  });
+  const grouped = items.reduce<Record<string, BiomarkerCatalogItem[]>>((acc, item) => {
+    const key = item.category || "other";
+    (acc[key] ||= []).push(item);
+    return acc;
+  }, {});
+  const categories = Object.keys(grouped).sort();
+
+  // Reset search when the dialog closes so reopening starts fresh.
+  const handleOpenChange = (v: boolean) => {
+    if (!v) setQ("");
+    onOpenChange(v);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto" data-testid="dialog-biomarker-library">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 text-xl font-serif font-medium">
+            <BookOpen className="h-5 w-5 text-primary" /> Biomarker Library
+          </DialogTitle>
+          <p className="text-sm text-muted-foreground pt-1">
+            Browse every tracked marker. Click any entry to learn what it measures, why it matters, and the
+            evidence-informed target zone.
+          </p>
+        </DialogHeader>
+        <div className="relative w-full mt-2">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder="Search biomarkers, categories, or what they measure"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            className="pl-9"
+            data-testid="library-search"
+          />
+        </div>
+        <div className="space-y-5 pt-2">
+          {categories.map((cat) => (
+            <section key={cat}>
+              <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2 capitalize">
+                {cat}
+              </h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {grouped[cat].map((c) => (
+                  <button
+                    key={c.code}
+                    type="button"
+                    onClick={() => onSelect(c.code)}
+                    className="text-left rounded-md border border-border/60 hover:border-primary/50 hover:bg-muted/30 transition-colors p-3"
+                    data-testid={`library-item-${c.code}`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="font-medium text-sm">{c.label}</span>
+                      <span className="text-[10px] text-muted-foreground font-mono mt-0.5">{c.code}</span>
+                    </div>
+                    {c.description && (
+                      <p className="text-xs text-muted-foreground mt-1 line-clamp-2 leading-snug">{c.description}</p>
+                    )}
+                  </button>
+                ))}
+              </div>
+            </section>
+          ))}
+          {items.length === 0 && (
+            <p className="text-sm text-muted-foreground text-center py-8">No biomarkers match your search.</p>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export default function Biomarkers() {
   const [search, setSearch] = useState("");
   const [selectedMarker, setSelectedMarker] = useState<string | null>(null);
@@ -54,6 +248,8 @@ export default function Biomarkers() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
+  const [infoCode, setInfoCode] = useState<string | null>(null);
+  const [libraryOpen, setLibraryOpen] = useState(false);
 
   const form = useForm<AddReadingFormValues>({
     resolver: zodResolver(addReadingSchema),
@@ -141,7 +337,14 @@ export default function Biomarkers() {
           <p className="text-muted-foreground">Comprehensive blood work and metabolic panel tracking.</p>
         </div>
         
-        <div className="flex gap-2">
+        <div className="flex gap-2 flex-wrap">
+          <Button
+            variant="outline"
+            onClick={() => setLibraryOpen(true)}
+            data-testid="btn-biomarker-library"
+          >
+            <BookOpen className="h-4 w-4 mr-2" /> Library
+          </Button>
           <Button variant="outline" onClick={exportCSV}><Download className="h-4 w-4 mr-2" /> Export CSV</Button>
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
@@ -218,18 +421,43 @@ export default function Biomarkers() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {filteredBiomarkers.map((b) => (
-              <Card 
-                key={b.code} 
-                className={`border-border/60 shadow-sm transition-all cursor-pointer hover:border-primary/50 ${selectedMarker === b.code ? 'ring-2 ring-primary border-primary' : ''}`}
+              <Card
+                key={b.code}
+                role="button"
+                tabIndex={0}
+                aria-pressed={selectedMarker === b.code}
+                aria-label={`Select ${b.label} to view history`}
+                className={`border-border/60 shadow-sm transition-all cursor-pointer hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${selectedMarker === b.code ? 'ring-2 ring-primary border-primary' : ''}`}
                 onClick={() => setSelectedMarker(b.code)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setSelectedMarker(b.code);
+                  }
+                }}
               >
                 <CardContent className="p-5">
-                  <div className="flex justify-between items-start mb-4">
-                    <div>
+                  <div className="flex justify-between items-start mb-4 gap-2">
+                    <div className="min-w-0">
                       <h3 className="font-medium text-base">{b.label}</h3>
                       <p className="text-xs text-muted-foreground">{b.category}</p>
                     </div>
-                    <ZoneChip zone={b.zone} />
+                    <div className="flex items-center gap-1 shrink-0">
+                      <ZoneChip zone={b.zone} />
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7 text-muted-foreground hover:text-primary"
+                        aria-label={`What does ${b.label} measure?`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setInfoCode(b.code);
+                        }}
+                        data-testid={`btn-info-${b.code}`}
+                      >
+                        <Info className="h-4 w-4" />
+                      </Button>
+                    </div>
                   </div>
                   <div className="flex items-baseline gap-2 mt-4">
                     <span className="text-3xl font-serif font-medium">{b.value}</span>
@@ -354,6 +582,21 @@ export default function Biomarkers() {
           )}
         </div>
       </div>
+
+      <BiomarkerInfoDialog
+        open={infoCode !== null}
+        onOpenChange={(v) => { if (!v) setInfoCode(null); }}
+        entry={catalog?.find((c) => c.code === infoCode)}
+      />
+      <BiomarkerLibraryDialog
+        open={libraryOpen}
+        onOpenChange={setLibraryOpen}
+        catalog={catalog}
+        onSelect={(code) => {
+          setLibraryOpen(false);
+          setInfoCode(code);
+        }}
+      />
     </div>
   );
 }
