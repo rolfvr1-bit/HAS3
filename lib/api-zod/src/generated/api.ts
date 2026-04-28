@@ -695,13 +695,13 @@ export const ListAnalysesQueryParams = zod.object({
   kind: zod.coerce
     .string()
     .optional()
-    .describe("Filter by kind (DOSSIER, DOCTOR_SUMMARY)"),
+    .describe("Filter by kind (DOSSIER, DOCTOR_SUMMARY, SUPPLEMENTS)"),
 });
 
 export const ListAnalysesResponseItem = zod.object({
   id: zod.number(),
   userId: zod.string(),
-  kind: zod.string().describe("DOSSIER | DOCTOR_SUMMARY"),
+  kind: zod.string().describe("DOSSIER | DOCTOR_SUMMARY | SUPPLEMENTS"),
   title: zod.string(),
   markdown: zod.string(),
   modelUsed: zod.string().nullish(),
@@ -714,7 +714,7 @@ export const ListAnalysesResponse = zod.array(ListAnalysesResponseItem);
  * @summary Generate a clinical dossier or doctor summary using all current data
  */
 export const GenerateAnalysisBody = zod.object({
-  kind: zod.string().describe("DOSSIER | DOCTOR_SUMMARY"),
+  kind: zod.string().describe("DOSSIER | DOCTOR_SUMMARY | SUPPLEMENTS"),
   focus: zod.string().nullish().describe("Optional emphasis or question"),
 });
 
@@ -728,7 +728,7 @@ export const GetAnalysisParams = zod.object({
 export const GetAnalysisResponse = zod.object({
   id: zod.number(),
   userId: zod.string(),
-  kind: zod.string().describe("DOSSIER | DOCTOR_SUMMARY"),
+  kind: zod.string().describe("DOSSIER | DOCTOR_SUMMARY | SUPPLEMENTS"),
   title: zod.string(),
   markdown: zod.string(),
   modelUsed: zod.string().nullish(),
@@ -747,14 +747,14 @@ export const DeleteAnalysisParams = zod.object({
  * @summary Latest analysis of a given kind
  */
 export const GetLatestAnalysisQueryParams = zod.object({
-  kind: zod.coerce.string().describe("DOSSIER or DOCTOR_SUMMARY"),
+  kind: zod.coerce.string().describe("DOSSIER, DOCTOR_SUMMARY, or SUPPLEMENTS"),
 });
 
 export const GetLatestAnalysisResponse = zod.union([
   zod.object({
     id: zod.number(),
     userId: zod.string(),
-    kind: zod.string().describe("DOSSIER | DOCTOR_SUMMARY"),
+    kind: zod.string().describe("DOSSIER | DOCTOR_SUMMARY | SUPPLEMENTS"),
     title: zod.string(),
     markdown: zod.string(),
     modelUsed: zod.string().nullish(),

@@ -34,7 +34,10 @@ A clinical-grade longevity command center web app. Patients log labs, vitals, me
 ## Frontend
 
 - TanStack Query + wouter routing. All API calls via generated hooks from `@workspace/api-client-react`.
-- Pages: `/login`, `/` (Dashboard), `/profile`, `/biomarkers`, `/vitals`, `/medications`, `/files`, `/notes`, `/risk`, `/dossier`, `/doctor-summary`.
+- Pages: `/login`, `/` (Dashboard), `/profile`, `/biomarkers`, `/vitals`, `/medications`, `/files`, `/notes`, `/risk`, `/dossier`, `/doctor-summary`, `/supplements`.
+- Three AI-generated report types share the `analyses` table and the same `POST /analyses` endpoint, branching on `kind`: `DOSSIER` (full clinical dossier), `DOCTOR_SUMMARY` (one-page A4 for the doctor), and `SUPPLEMENTS` (personalised supplement plan with current-stack audit, foundational + targeted recommendations, drug-supplement interactions, suggested daily schedule, monitoring plan, and references). Each kind has its own system prompt in `artifacts/api-server/src/routes/analyses.ts`.
+- Markdown rendering: ALL pages that render report markdown go through `renderSafeMarkdown` (`src/lib/safeMarkdown.ts`) which runs marked + DOMPurify before any DOM injection — both for the on-screen preview and the offscreen html2canvas container used during PDF export. Never bypass this and call `marked.parse` straight into `dangerouslySetInnerHTML`; report content is partially derived from AI/uploaded data and could otherwise be an XSS vector.
+- Markdown → DOCX conversion lives in `src/lib/markdownToDocx.ts` and is shared by every report page that exports Word.
 - Biomarker explainers: each measured biomarker card on `/biomarkers` has an Info button that opens a dialog showing what the marker measures, why it matters for longevity, optimal/monitor target zones, "when to act" trigger rule, and evidence base. A top-level "Library" button opens a searchable catalog of every tracked biomarker grouped by category so users can learn about markers they have not yet measured. All content comes from the existing `GET /api/biomarkers/catalog` endpoint — no new API surface.
 - Auth-gated via `useAuth()` from `@workspace/replit-auth-web`.
 - File uploads: drag-and-drop via `ObjectUploader` (Uppy v5).

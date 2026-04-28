@@ -18,6 +18,7 @@ import Notes from "./pages/Notes";
 import Risk from "./pages/Risk";
 import Dossier from "./pages/Dossier";
 import DoctorSummary from "./pages/DoctorSummary";
+import Supplements from "./pages/Supplements";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -79,6 +80,9 @@ function Router() {
       </Route>
       <Route path="/doctor-summary">
         <Layout><DoctorSummary /></Layout>
+      </Route>
+      <Route path="/supplements">
+        <Layout><Supplements /></Layout>
       </Route>
       <Route component={NotFound} />
     </Switch>

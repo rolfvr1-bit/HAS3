@@ -8,7 +8,7 @@
 
 export type GetLatestAnalysisParams = {
   /**
-   * DOSSIER or DOCTOR_SUMMARY
+   * DOSSIER, DOCTOR_SUMMARY, or SUPPLEMENTS
    */
   kind: string;
 };

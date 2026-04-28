@@ -7,7 +7,7 @@
  */
 
 export interface AnalysisGenerationInput {
-  /** DOSSIER | DOCTOR_SUMMARY */
+  /** DOSSIER | DOCTOR_SUMMARY | SUPPLEMENTS */
   kind: string;
   /**
    * Optional emphasis or question
