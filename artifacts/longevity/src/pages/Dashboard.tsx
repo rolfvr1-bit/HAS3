@@ -8,6 +8,7 @@ import { useRef } from "react";
 import html2canvas from "html2canvas";
 import jsPDF from "jspdf";
 import { useToast } from "@/hooks/use-toast";
+import { TrendsSection } from "@/components/TrendsSection";
 
 export default function Dashboard() {
   const { data: summary, isLoading: loadingSummary } = useGetDashboardSummary();
@@ -255,6 +256,8 @@ export default function Dashboard() {
           </div>
         </div>
       </div>
+      <TrendsSection />
+
       <p className="text-xs text-muted-foreground italic text-center pt-4 border-t border-border/40">
         This dashboard is for educational purposes and clinical decision support only. It does not constitute medical advice and is not a substitute for evaluation by a licensed clinician.
       </p>
