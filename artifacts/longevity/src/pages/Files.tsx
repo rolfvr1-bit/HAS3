@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useListFiles, useRegisterFile, useDeleteFile, getListFilesQueryKey } from "@workspace/api-client-react";
+import { useEffect, useState } from "react";
+import { useListFiles, useRegisterFile, useDeleteFile, getListFilesQueryKey, getListBiomarkerReadingsQueryKey, getListMedicationsQueryKey, getGetDashboardSummaryQueryKey, getGetLatestBiomarkersQueryKey } from "@workspace/api-client-react";
 import { ObjectUploader } from "@workspace/object-storage-web";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
-import { FileText, FileImage, AlertCircle, CheckCircle2, Loader2, UploadCloud, Trash2 } from "lucide-react";
+import { FileText, FileImage, AlertCircle, CheckCircle2, Loader2, UploadCloud, Trash2, Beaker, Pill } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export default function Files() {
@@ -16,7 +16,36 @@ export default function Files() {
   const deleteFile = useDeleteFile();
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const [kind, setKind] = useState("BLOOD_TEST");
+  const [kind, setKind] = useState("AUTO");
+
+  // Poll while any file is still processing so the UI reflects extraction
+  // results (and dependent biomarker/medication queries refresh) without a manual reload.
+  useEffect(() => {
+    const anyProcessing = files?.some((f) => f.status === "PROCESSING" || f.status === "PENDING");
+    if (!anyProcessing) return;
+    const t = setInterval(() => {
+      queryClient.invalidateQueries({ queryKey: getListFilesQueryKey() });
+      queryClient.invalidateQueries({ queryKey: getListBiomarkerReadingsQueryKey() });
+      queryClient.invalidateQueries({ queryKey: getGetLatestBiomarkersQueryKey() });
+      queryClient.invalidateQueries({ queryKey: getListMedicationsQueryKey() });
+      queryClient.invalidateQueries({ queryKey: getGetDashboardSummaryQueryKey() });
+    }, 4000);
+    return () => clearInterval(t);
+  }, [files, queryClient]);
+
+  const extractedCounts = (file: { extractedJson?: string | null }) => {
+    if (!file.extractedJson) return { biomarkers: 0, supplements: 0, medications: 0 };
+    try {
+      const parsed = JSON.parse(file.extractedJson) as { biomarkers?: unknown[]; medications?: { kind?: string }[] };
+      const biomarkers = Array.isArray(parsed.biomarkers) ? parsed.biomarkers.length : 0;
+      const meds = Array.isArray(parsed.medications) ? parsed.medications : [];
+      const supplements = meds.filter((m) => m.kind === "SUPPLEMENT").length;
+      const medications = meds.filter((m) => m.kind === "MEDICATION").length;
+      return { biomarkers, supplements, medications };
+    } catch {
+      return { biomarkers: 0, supplements: 0, medications: 0 };
+    }
+  };
 
   const handleDelete = (id: number) => {
     deleteFile.mutate({ id }, {
@@ -60,17 +89,21 @@ export default function Files() {
       <Card className="border-border/60 shadow-sm bg-card/50">
         <CardHeader>
           <CardTitle className="text-lg flex items-center gap-2">
-            <UploadCloud className="h-5 w-5 text-primary" /> Upload New Document
+            <UploadCloud className="h-5 w-5 text-primary" /> Drop a Batch of Files
           </CardTitle>
-          <CardDescription>Select the document type before uploading for accurate AI extraction.</CardDescription>
+          <CardDescription>
+            Drop blood tests, supplement labels, scans, and clinical letters all at once. The AI inspects each file,
+            extracts biomarker values and medications/supplements, and saves them to the appropriate fields automatically.
+          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="max-w-xs">
             <Select value={kind} onValueChange={setKind}>
-              <SelectTrigger>
+              <SelectTrigger data-testid="file-kind-select">
                 <SelectValue placeholder="Document Type" />
               </SelectTrigger>
               <SelectContent>
+                <SelectItem value="AUTO">Auto-detect (recommended)</SelectItem>
                 <SelectItem value="BLOOD_TEST">Blood Test Results</SelectItem>
                 <SelectItem value="SUPPLEMENT_LABEL">Supplement Label</SelectItem>
                 <SelectItem value="SCAN">Imaging / Scan</SelectItem>
@@ -78,6 +111,9 @@ export default function Files() {
                 <SelectItem value="OTHER">Other</SelectItem>
               </SelectContent>
             </Select>
+            <p className="text-xs text-muted-foreground mt-2">
+              Pick a type only if you want to force the model. Auto-detect handles mixed batches.
+            </p>
           </div>
           
           <div className="w-full">
@@ -123,12 +159,16 @@ export default function Files() {
                 }
                 
                 queryClient.invalidateQueries({ queryKey: getListFilesQueryKey() });
-                toast({ title: "Upload complete", description: "Files uploaded and processing started." });
+                toast({
+                  title: `${uploads.length} file${uploads.length === 1 ? "" : "s"} uploaded`,
+                  description: "AI extraction has started. Biomarkers and supplements will appear in their pages within a few seconds.",
+                });
               }}
             >
-              <Button variant="outline" className="w-full h-24 border-dashed border-2 flex flex-col items-center justify-center gap-2 hover:bg-accent/50 hover:text-accent-foreground text-muted-foreground transition-colors">
-                <UploadCloud className="h-6 w-6" />
-                <span>Click or drag files here</span>
+              <Button variant="outline" className="w-full h-32 border-dashed border-2 flex flex-col items-center justify-center gap-2 hover:bg-accent/50 hover:text-accent-foreground text-muted-foreground transition-colors" data-testid="file-drop-zone">
+                <UploadCloud className="h-7 w-7" />
+                <span className="font-medium">Drag a batch of files here</span>
+                <span className="text-xs">PDF lab reports, supplement label photos, and scans — all at once</span>
               </Button>
             </ObjectUploader>
           </div>
@@ -178,19 +218,42 @@ export default function Files() {
                   </div>
                 </div>
                 
-                {file.status === 'COMPLETE' && file.extractedSummary && (
-                  <div className="p-5 bg-muted/10 text-sm">
-                    <h5 className="font-medium mb-2 text-foreground/80">AI Extraction Summary</h5>
-                    <p className="text-muted-foreground leading-relaxed">
-                      {file.extractedSummary}
-                    </p>
-                    <div className="mt-4 flex gap-3">
-                      <Button variant="outline" size="sm" asChild>
-                        <a href={`/api/storage${file.objectPath}`} target="_blank" rel="noreferrer">View Original</a>
-                      </Button>
+                {file.status === 'COMPLETE' && file.extractedSummary && (() => {
+                  const counts = extractedCounts(file);
+                  const total = counts.biomarkers + counts.supplements + counts.medications;
+                  return (
+                    <div className="p-5 bg-muted/10 text-sm space-y-3">
+                      <h5 className="font-medium text-foreground/80">AI Extraction Summary</h5>
+                      <p className="text-muted-foreground leading-relaxed">
+                        {file.extractedSummary}
+                      </p>
+                      {total > 0 && (
+                        <div className="flex flex-wrap gap-2 pt-1">
+                          {counts.biomarkers > 0 && (
+                            <Badge variant="outline" className="bg-primary/5 text-primary border-primary/20 gap-1">
+                              <Beaker className="h-3 w-3" /> {counts.biomarkers} biomarker{counts.biomarkers === 1 ? "" : "s"} saved
+                            </Badge>
+                          )}
+                          {counts.supplements > 0 && (
+                            <Badge variant="outline" className="bg-success/5 text-success border-success/20 gap-1">
+                              <Pill className="h-3 w-3" /> {counts.supplements} supplement{counts.supplements === 1 ? "" : "s"} saved
+                            </Badge>
+                          )}
+                          {counts.medications > 0 && (
+                            <Badge variant="outline" className="bg-warning/5 text-warning border-warning/20 gap-1">
+                              <Pill className="h-3 w-3" /> {counts.medications} medication{counts.medications === 1 ? "" : "s"} saved
+                            </Badge>
+                          )}
+                        </div>
+                      )}
+                      <div className="pt-1 flex gap-3">
+                        <Button variant="outline" size="sm" asChild>
+                          <a href={`/api/storage${file.objectPath}`} target="_blank" rel="noreferrer">View Original</a>
+                        </Button>
+                      </div>
                     </div>
-                  </div>
-                )}
+                  );
+                })()}
 
                 {file.status === 'FAILED' && file.errorMessage && (
                   <div className="p-5 bg-danger/5 text-sm text-danger">
