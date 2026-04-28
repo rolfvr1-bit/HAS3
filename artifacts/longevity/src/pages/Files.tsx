@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useListFiles, useRegisterFile, useDeleteFile, getListFilesQueryKey, getListBiomarkerReadingsQueryKey, getListMedicationsQueryKey, getGetDashboardSummaryQueryKey, getGetLatestBiomarkersQueryKey } from "@workspace/api-client-react";
 import { ObjectUploader } from "@workspace/object-storage-web";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -17,6 +17,9 @@ export default function Files() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [kind, setKind] = useState("AUTO");
+  // Maps Uppy file id -> objectPath returned by our presign endpoint, so we can
+  // register each completed upload with the API after Uppy finishes the PUT.
+  const objectPathByFileId = useRef<Map<string, string>>(new Map());
 
   // Poll while any file is still processing so the UI reflects extraction
   // results (and dependent biomarker/medication queries refresh) without a manual reload.
@@ -130,41 +133,72 @@ export default function Files() {
                     contentType: file.type,
                   }),
                 });
+                if (!res.ok) {
+                  throw new Error(`Failed to request upload URL: ${res.status}`);
+                }
                 const { uploadURL, objectPath } = await res.json();
-                
-                // We'll pass the objectPath along so we can register it later
+                // Stash objectPath keyed by Uppy file id so we can look it up
+                // in onComplete after the PUT finishes.
+                objectPathByFileId.current.set(file.id, objectPath);
                 return {
                   method: "PUT",
                   url: uploadURL,
-                  headers: { "Content-Type": file.type },
-                  meta: { objectPath }
+                  headers: { "Content-Type": file.type || "application/octet-stream" },
                 };
               }}
               onComplete={async (result) => {
                 const uploads = result.successful;
-                if (!uploads || uploads.length === 0) return;
-                
-                for (const upload of uploads) {
-                  // We get the objectPath back from our custom meta attached in getUploadParameters
-                  const objPath = upload.response?.body?.objectPath || upload.meta?.objectPath;
-                  if (!objPath) continue;
+                if (!uploads || uploads.length === 0) {
+                  if (result.failed && result.failed.length > 0) {
+                    toast({
+                      title: "Upload failed",
+                      description: `${result.failed.length} file(s) failed to upload.`,
+                      variant: "destructive",
+                    });
+                  }
+                  return;
+                }
 
-                  await registerFile.mutateAsync({
-                    data: {
-                      name: upload.name || "Unknown File",
-                      contentType: upload.type || "application/octet-stream",
-                      objectPath: objPath as string,
-                      kind: kind,
-                      sizeBytes: upload.size
-                    }
+                let registered = 0;
+                let failed = 0;
+                for (const upload of uploads) {
+                  const objPath = objectPathByFileId.current.get(upload.id);
+                  if (!objPath) {
+                    failed++;
+                    continue;
+                  }
+                  try {
+                    await registerFile.mutateAsync({
+                      data: {
+                        name: upload.name || "Unknown File",
+                        contentType: upload.type || "application/octet-stream",
+                        objectPath: objPath,
+                        kind: kind,
+                        sizeBytes: upload.size,
+                      },
+                    });
+                    registered++;
+                  } catch (err) {
+                    failed++;
+                  } finally {
+                    objectPathByFileId.current.delete(upload.id);
+                  }
+                }
+
+                queryClient.invalidateQueries({ queryKey: getListFilesQueryKey() });
+                if (registered > 0) {
+                  toast({
+                    title: `${registered} file${registered === 1 ? "" : "s"} uploaded`,
+                    description: "AI extraction has started. Biomarkers and supplements will appear in their pages within a few seconds.",
                   });
                 }
-                
-                queryClient.invalidateQueries({ queryKey: getListFilesQueryKey() });
-                toast({
-                  title: `${uploads.length} file${uploads.length === 1 ? "" : "s"} uploaded`,
-                  description: "AI extraction has started. Biomarkers and supplements will appear in their pages within a few seconds.",
-                });
+                if (failed > 0) {
+                  toast({
+                    title: "Some uploads failed",
+                    description: `${failed} file${failed === 1 ? "" : "s"} could not be registered.`,
+                    variant: "destructive",
+                  });
+                }
               }}
             >
               <Button variant="outline" className="w-full h-32 border-dashed border-2 flex flex-col items-center justify-center gap-2 hover:bg-accent/50 hover:text-accent-foreground text-muted-foreground transition-colors" data-testid="file-drop-zone">
