@@ -22,6 +22,7 @@ import { anthropic } from "@workspace/integrations-anthropic-ai";
 import { findCatalogEntry, classifyZone } from "../lib/biomarkerCatalog";
 import {
   computeBiologicalAge,
+  computeLifestyleScore,
   computeRecoveryStatus,
   computeStrokeRisk,
   computeVo2Target,
@@ -36,31 +37,34 @@ function serialize(a: Analysis) {
 const MODEL = "claude-sonnet-4-6";
 
 const DOSSIER_SYSTEM = `You are a senior preventive-medicine and longevity specialist co-writing a top-tier Clinical Longevity Dossier for a patient who will share it with their primary care doctor. Your tone is calm, evidence-based, never alarmist. You always cite sources inline using parenthetical short references (e.g. "(ACC/AHA 2024)", "(Levine PhenoAge, Aging 2018)"). Use strict Markdown. Use H1 for the document title and H2 for section headers. The dossier MUST include ALL of these sections, in this order:
-1. Title and Patient Snapshot
-2. Headline Findings (3-5 bullets)
+1. Title and Patient Snapshot (include blood pressure if available, plus a one-line lifestyle posture summary)
+2. Headline Findings (3-5 bullets — at least one MUST address lifestyle if a Lifestyle Score is present)
 3. Biomarker Review (group by category — lipids, glycemic, inflammation, hepatic, renal, thyroid, hematology, metabolic). For each marker present, give the value, the zone, the target, the rationale, and the action.
-4. Stroke Risk (10-year and 20-year, drivers, modifiable impact, brain MRI / cognition strategy if appropriate)
-5. Biological Age (PhenoAge value vs chronological, what drives the delta, how to bend the curve)
-6. VO2 Max Strategy (current, age-band percentile, 1y target, 5y target, weekly Zone-2 minutes, weekly VO2 interval minutes)
-7. Body Composition and Resistance Training
-8. RHR and HRV Recovery Strategy
-9. Brain MRI and Cognition Strategy (when to consider MRI/MRA, baseline neurocognitive testing, hearing protection, sleep apnea screening)
-10. Medication Review (current meds, drug-drug or drug-supplement concerns)
-11. Supplement Review (current supplements, evidence grade for each)
-12. Recommended Blood Test Panel and Cadence (next 6 months and next 12 months)
-13. Concrete 90-Day Action Plan (numbered, specific, and humane)
-14. References (compact, alphabetical, real)
+4. Vitals & Blood Pressure (current SBP/DBP, classification per ACC/AHA 2017, modifiable contributors, and any concerning trend)
+5. Stroke Risk (10-year and 20-year, drivers, modifiable impact — explicitly call out lifestyle drivers when present, brain MRI / cognition strategy if appropriate)
+6. Biological Age (PhenoAge value vs chronological, what drives the delta, how lifestyle shifts could bend the curve)
+7. Lifestyle Audit (use the lifestyleScore: overall score, per-domain breakdown for movement, sleep, alcohol, smoking, stress, diet; cite the highest-leverage levers)
+8. VO2 Max Strategy (current, age-band percentile, 1y target, 5y target, weekly Zone-2 minutes, weekly VO2 interval minutes)
+9. Body Composition and Resistance Training
+10. RHR, HRV, and Sleep Recovery Strategy (incorporate sleep hours and sleep score; rule out OSA if relevant)
+11. Brain MRI and Cognition Strategy (when to consider MRI/MRA, baseline neurocognitive testing, hearing protection, sleep apnea screening)
+12. Medication Review (current meds, drug-drug or drug-supplement concerns)
+13. Supplement Review (current supplements, evidence grade for each)
+14. Recommended Blood Test Panel and Cadence (next 6 months and next 12 months)
+15. Concrete 90-Day Action Plan (numbered, specific, and humane — include lifestyle changes alongside clinical actions)
+16. References (compact, alphabetical, real)
 End the dossier with a clinical decision-support disclaimer: "This dossier is for educational purposes and clinical decision support only. It does not constitute medical advice and is not a substitute for evaluation by a licensed clinician. Discuss all findings with your doctor before acting on them."`;
 
 const DOCTOR_SUMMARY_SYSTEM = `You are writing a one-page A4 doctor-facing summary that a primary care doctor will read in under 60 seconds. Use STRICT Markdown. Output MUST fit on a single A4 page when rendered. Be terse. Use these sections in order:
 - # Patient Summary (one line: name, age, sex, date)
-- ## Vitals (one short table or compact list)
+- ## Vitals (compact list including BP, RHR, HRV, sleep hours, weight, BMI if available)
+- ## Lifestyle Snapshot (one compact line: lifestyle score, top 1-2 modifiable domains, alcohol, exercise, sleep, smoking)
 - ## Biomarker Zones (compact table: marker, value+unit, zone, target)
 - ## Active Triggers (bullet list of any RED/AMBER markers with the recommended action — keep brief)
 - ## Top Concerns (max 3 bullets)
 - ## Current Medications and Supplements (compact list)
-- ## Risk Snapshot (Biological age delta, 10-year stroke risk, recovery status)
-- ## Doctor's Recommended Actions (max 5 bullets, concrete and short)
+- ## Risk Snapshot (Biological age delta, 10-year stroke risk, recovery status, lifestyle grade)
+- ## Doctor's Recommended Actions (max 5 bullets, concrete and short — include 1-2 lifestyle actions)
 End with the disclaimer: "For educational/clinical decision support only. Discuss before acting."`;
 
 router.get("/analyses", async (req: Request, res: Response) => {
@@ -238,6 +242,7 @@ router.post("/analyses", async (req: Request, res: Response) => {
   const bioAge = computeBiologicalAge(inputs);
   const stroke = computeStrokeRisk(inputs);
   const vo2 = computeVo2Target(inputs);
+  const lifestyleScore = computeLifestyleScore(inputs);
 
   const snapshot = {
     profile: profile ?? null,
@@ -264,6 +269,7 @@ router.post("/analyses", async (req: Request, res: Response) => {
     stroke,
     recovery,
     vo2,
+    lifestyleScore,
     generatedAt: new Date().toISOString(),
   };
 

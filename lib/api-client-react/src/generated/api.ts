@@ -27,6 +27,8 @@ import type {
   BiomarkerReading,
   BiomarkerReadingInput,
   BiomarkerTrigger,
+  BloodPressureInput,
+  BloodPressurePair,
   ClinicalNote,
   ClinicalNoteInput,
   DashboardSummary,
@@ -34,6 +36,7 @@ import type {
   GetLatestAnalysisParams,
   HandleBrowserLoginCallbackParams,
   HealthStatus,
+  LifestyleScore,
   ListAnalysesParams,
   ListBiomarkerReadingsParams,
   ListVitalsParams,
@@ -1762,6 +1765,92 @@ export const useCreateVital = <
 };
 
 /**
+ * @summary Atomically record paired systolic and diastolic BP readings
+ */
+export const getCreateBloodPressureUrl = () => {
+  return `/api/vitals/blood-pressure`;
+};
+
+export const createBloodPressure = async (
+  bloodPressureInput: BloodPressureInput,
+  options?: RequestInit,
+): Promise<BloodPressurePair> => {
+  return customFetch<BloodPressurePair>(getCreateBloodPressureUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(bloodPressureInput),
+  });
+};
+
+export const getCreateBloodPressureMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createBloodPressure>>,
+    TError,
+    { data: BodyType<BloodPressureInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createBloodPressure>>,
+  TError,
+  { data: BodyType<BloodPressureInput> },
+  TContext
+> => {
+  const mutationKey = ["createBloodPressure"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createBloodPressure>>,
+    { data: BodyType<BloodPressureInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createBloodPressure(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateBloodPressureMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createBloodPressure>>
+>;
+export type CreateBloodPressureMutationBody = BodyType<BloodPressureInput>;
+export type CreateBloodPressureMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Atomically record paired systolic and diastolic BP readings
+ */
+export const useCreateBloodPressure = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createBloodPressure>>,
+    TError,
+    { data: BodyType<BloodPressureInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createBloodPressure>>,
+  TError,
+  { data: BodyType<BloodPressureInput> },
+  TContext
+> => {
+  return useMutation(getCreateBloodPressureMutationOptions(options));
+};
+
+/**
  * @summary Delete a vital reading
  */
 export const getDeleteVitalUrl = (id: number) => {
@@ -2856,6 +2945,81 @@ export function useGetVo2Target<
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetVo2TargetQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Composite lifestyle score with per-domain breakdown
+ */
+export const getGetLifestyleScoreUrl = () => {
+  return `/api/risk/lifestyle`;
+};
+
+export const getLifestyleScore = async (
+  options?: RequestInit,
+): Promise<LifestyleScore> => {
+  return customFetch<LifestyleScore>(getGetLifestyleScoreUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetLifestyleScoreQueryKey = () => {
+  return [`/api/risk/lifestyle`] as const;
+};
+
+export const getGetLifestyleScoreQueryOptions = <
+  TData = Awaited<ReturnType<typeof getLifestyleScore>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getLifestyleScore>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetLifestyleScoreQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getLifestyleScore>>
+  > = ({ signal }) => getLifestyleScore({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getLifestyleScore>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetLifestyleScoreQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getLifestyleScore>>
+>;
+export type GetLifestyleScoreQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Composite lifestyle score with per-domain breakdown
+ */
+
+export function useGetLifestyleScore<
+  TData = Awaited<ReturnType<typeof getLifestyleScore>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getLifestyleScore>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetLifestyleScoreQueryOptions(options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

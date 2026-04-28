@@ -9,7 +9,7 @@
 export interface VitalReading {
   id: number;
   userId: string;
-  /** RHR | HRV | VO2_MAX | WEIGHT | BODY_FAT_PCT */
+  /** RHR | HRV | VO2_MAX | WEIGHT | BODY_FAT_PCT | BP_SYS | BP_DIA | SLEEP_SCORE | SLEEP_HOURS */
   kind: string;
   value: number;
   unit: string;

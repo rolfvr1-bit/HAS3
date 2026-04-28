@@ -52,6 +52,42 @@ export interface Profile {
   allergies?: string | null;
   /** @nullable */
   notes?: string | null;
+  /**
+   * Standard drinks per week (1 unit = 10g pure ethanol)
+   * @nullable
+   */
+  alcoholUnitsPerWeek?: number | null;
+  /** @nullable */
+  exerciseDaysPerWeek?: number | null;
+  /** @nullable */
+  cardioMinutesPerWeek?: number | null;
+  /** @nullable */
+  strengthSessionsPerWeek?: number | null;
+  /** @nullable */
+  stepsPerDay?: number | null;
+  /** @nullable */
+  sleepHoursPerNight?: number | null;
+  /**
+   * Average wearable-derived sleep score 0-100
+   * @nullable
+   */
+  sleepScore?: number | null;
+  /**
+   * Self-rated 1 (low) - 10 (very high)
+   * @nullable
+   */
+  stressLevel?: number | null;
+  /** @nullable */
+  caffeineCupsPerDay?: number | null;
+  /** @nullable */
+  mindfulnessMinutesPerWeek?: number | null;
+  /**
+   * mediterranean | low-carb | omnivore | vegetarian | vegan | other
+   * @nullable
+   */
+  dietPattern?: string | null;
+  /** @nullable */
+  lifestyleNotes?: string | null;
   createdAt: Date;
   updatedAt: Date;
 }

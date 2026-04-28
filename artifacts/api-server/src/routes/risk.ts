@@ -8,6 +8,7 @@ import {
 } from "@workspace/db";
 import {
   computeBiologicalAge,
+  computeLifestyleScore,
   computeStrokeRisk,
   computeVo2Target,
 } from "../lib/risk";
@@ -56,6 +57,15 @@ router.get("/risk/vo2-target", async (req: Request, res: Response) => {
   }
   const inputs = await loadInputs(req.user.id);
   res.json(computeVo2Target(inputs));
+});
+
+router.get("/risk/lifestyle", async (req: Request, res: Response) => {
+  if (!req.isAuthenticated()) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+  const inputs = await loadInputs(req.user.id);
+  res.json(computeLifestyleScore(inputs));
 });
 
 export default router;

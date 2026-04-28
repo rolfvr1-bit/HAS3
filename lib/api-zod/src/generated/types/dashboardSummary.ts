@@ -18,5 +18,9 @@ export interface DashboardSummary {
   biologicalAgeDelta?: number | null;
   /** @nullable */
   tenYearStrokeRiskPct?: number | null;
+  /** @nullable */
+  lifestyleScore?: number | null;
+  /** @nullable */
+  lifestyleGrade?: string | null;
   generatedAt: Date;
 }

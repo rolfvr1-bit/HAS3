@@ -36,6 +36,19 @@ export const profilesTable = pgTable("profiles", {
   medicalHistory: text("medical_history"),
   allergies: text("allergies"),
   notes: text("notes"),
+  // ----- Current Lifestyle -----
+  alcoholUnitsPerWeek: doublePrecision("alcohol_units_per_week"),
+  exerciseDaysPerWeek: doublePrecision("exercise_days_per_week"),
+  cardioMinutesPerWeek: doublePrecision("cardio_minutes_per_week"),
+  strengthSessionsPerWeek: doublePrecision("strength_sessions_per_week"),
+  stepsPerDay: doublePrecision("steps_per_day"),
+  sleepHoursPerNight: doublePrecision("sleep_hours_per_night"),
+  sleepScore: doublePrecision("sleep_score"),
+  stressLevel: doublePrecision("stress_level"),
+  caffeineCupsPerDay: doublePrecision("caffeine_cups_per_day"),
+  mindfulnessMinutesPerWeek: doublePrecision("mindfulness_minutes_per_week"),
+  dietPattern: varchar("diet_pattern"),
+  lifestyleNotes: text("lifestyle_notes"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()

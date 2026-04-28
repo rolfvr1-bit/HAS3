@@ -23,10 +23,12 @@ A clinical-grade longevity command center web app. Patients log labs, vitals, me
   - File extraction — system prompt asks for strict JSON `{summary, biomarkers, medications}`. Extracted biomarker readings and supplements are auto-persisted, file status moves PENDING → PROCESSING → COMPLETE/FAILED.
   - Analysis generation — `POST /api/analyses` with `kind = DOSSIER | DOCTOR_SUMMARY`. Snapshot of profile + latest biomarkers + vitals + meds + notes + files + risk models is sent; markdown response is persisted in `analysesTable` together with the snapshot.
 - Risk models (server-side, deterministic, explainable):
-  - Stroke risk — multiplicative pooled-cohort heuristic from age, sex, SBP, LDL, Lp(a), HbA1c, hs-CRP, smoking, diabetes, atrial fibrillation, prior stroke. Returns 10y/20y absolute risk plus modifiable-impact deltas.
+  - Stroke risk — multiplicative pooled-cohort heuristic from age, sex, SBP, DBP, LDL, Lp(a), HbA1c, hs-CRP, smoking, diabetes, atrial fibrillation, prior stroke, plus lifestyle modifiers (alcohol, sleep duration and quality, aerobic activity, chronic stress). SBP/DBP/sleep prefer recent vital readings (60d for BP, 14d for sleep) and only fall back to the steady-state profile baseline. Returns 10y/20y absolute risk plus modifiable-impact deltas.
+  - Lifestyle score — weighted 0-100 composite across Movement (25%), Sleep (20%), Alcohol (15%), Smoking (15%), Stress (10%), Diet (15%), with per-domain subscore + grade (Excellent / Strong / Moderate / At Risk / High Risk). Endpoint: `GET /api/risk/lifestyle`. Surfaced as a dashboard card and inside the dossier "Lifestyle Audit" section.
   - Biological age — Levine PhenoAge (Aging 2018) with 9 biomarkers + chronological age; falls back to population-typical values if a biomarker is missing.
   - VO2 target — current value vs Cooper Institute elite-for-age targets, plus weekly Zone-2 and VO2 interval prescription.
   - Recovery status — 7d vs 28d trends in RHR and HRV.
+- Vital kinds: `RHR`, `HRV`, `VO2_MAX`, `WEIGHT`, `BODY_FAT_PCT`, `BP_SYS`, `BP_DIA`, `SLEEP_HOURS`, `SLEEP_SCORE`. Blood pressure is recorded atomically via `POST /api/vitals/blood-pressure { systolic, diastolic, measuredAt, notes? }` which inserts both `BP_SYS` and `BP_DIA` rows in a single DB transaction so the pair is never orphaned.
 - Biomarker catalog: 23 longevity-relevant markers (lipids, glycemic, inflammation, hepatic, renal, thyroid, hematology, metabolic) each with green/amber zone bounds, trigger rule, rationale and source citations. Defined in `artifacts/api-server/src/lib/biomarkerCatalog.ts`.
 
 ## Frontend
@@ -43,5 +45,6 @@ A clinical-grade longevity command center web app. Patients log labs, vitals, me
 - All new ORM tables export both the table value and an inferred type (e.g. `Profile`).
 - API contract in `lib/api-spec/openapi.yaml`; run `pnpm --filter @workspace/api-spec run codegen` after edits.
 - Zod request bodies imported from `@workspace/api-zod` (orval names them `*Body`).
+- Optional numeric inputs in profile forms must be wired through `z.preprocess(empty -> null, z.coerce.number().nullable())` so blank fields serialize as `null` instead of being silently coerced to `0`.
 - No emojis anywhere in the UI. Never reference "Replit" in user-facing copy.
 - Source citations are required in dossiers; the AI is system-prompted to include them.

@@ -112,6 +112,42 @@ export interface Profile {
   allergies?: string | null;
   /** @nullable */
   notes?: string | null;
+  /**
+   * Standard drinks per week (1 unit = 10g pure ethanol)
+   * @nullable
+   */
+  alcoholUnitsPerWeek?: number | null;
+  /** @nullable */
+  exerciseDaysPerWeek?: number | null;
+  /** @nullable */
+  cardioMinutesPerWeek?: number | null;
+  /** @nullable */
+  strengthSessionsPerWeek?: number | null;
+  /** @nullable */
+  stepsPerDay?: number | null;
+  /** @nullable */
+  sleepHoursPerNight?: number | null;
+  /**
+   * Average wearable-derived sleep score 0-100
+   * @nullable
+   */
+  sleepScore?: number | null;
+  /**
+   * Self-rated 1 (low) - 10 (very high)
+   * @nullable
+   */
+  stressLevel?: number | null;
+  /** @nullable */
+  caffeineCupsPerDay?: number | null;
+  /** @nullable */
+  mindfulnessMinutesPerWeek?: number | null;
+  /**
+   * mediterranean | low-carb | omnivore | vegetarian | vegan | other
+   * @nullable
+   */
+  dietPattern?: string | null;
+  /** @nullable */
+  lifestyleNotes?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -157,6 +193,30 @@ export interface ProfileInput {
   allergies?: string | null;
   /** @nullable */
   notes?: string | null;
+  /** @nullable */
+  alcoholUnitsPerWeek?: number | null;
+  /** @nullable */
+  exerciseDaysPerWeek?: number | null;
+  /** @nullable */
+  cardioMinutesPerWeek?: number | null;
+  /** @nullable */
+  strengthSessionsPerWeek?: number | null;
+  /** @nullable */
+  stepsPerDay?: number | null;
+  /** @nullable */
+  sleepHoursPerNight?: number | null;
+  /** @nullable */
+  sleepScore?: number | null;
+  /** @nullable */
+  stressLevel?: number | null;
+  /** @nullable */
+  caffeineCupsPerDay?: number | null;
+  /** @nullable */
+  mindfulnessMinutesPerWeek?: number | null;
+  /** @nullable */
+  dietPattern?: string | null;
+  /** @nullable */
+  lifestyleNotes?: string | null;
 }
 
 export interface BiomarkerCatalogItem {
@@ -257,7 +317,7 @@ export interface BiomarkerTrigger {
 export interface VitalReading {
   id: number;
   userId: string;
-  /** RHR | HRV | VO2_MAX | WEIGHT | BODY_FAT_PCT */
+  /** RHR | HRV | VO2_MAX | WEIGHT | BODY_FAT_PCT | BP_SYS | BP_DIA | SLEEP_SCORE | SLEEP_HOURS */
   kind: string;
   value: number;
   unit: string;
@@ -274,6 +334,27 @@ export interface VitalReadingInput {
   measuredAt: string;
   /** @nullable */
   notes?: string | null;
+}
+
+export interface BloodPressureInput {
+  /**
+   * @minimum 60
+   * @maximum 260
+   */
+  systolic: number;
+  /**
+   * @minimum 30
+   * @maximum 180
+   */
+  diastolic: number;
+  measuredAt: string;
+  /** @nullable */
+  notes?: string | null;
+}
+
+export interface BloodPressurePair {
+  systolic: VitalReading;
+  diastolic: VitalReading;
 }
 
 export interface RecoveryStatus {
@@ -435,6 +516,33 @@ export interface Vo2Target {
   generatedAt: string;
 }
 
+export interface LifestyleDomainScore {
+  domain: string;
+  /** 0-100 sub-score */
+  score: number;
+  weight: number;
+  value: string;
+  message: string;
+}
+
+export interface LifestyleScore {
+  /**
+   * 0-100 weighted overall score
+   * @nullable
+   */
+  score?: number | null;
+  /**
+   * Excellent | Strong | Moderate | At Risk | High Risk
+   * @nullable
+   */
+  grade?: string | null;
+  domains: LifestyleDomainScore[];
+  message: string;
+  /** @nullable */
+  notes?: string | null;
+  generatedAt: string;
+}
+
 export type DashboardSummaryCounts = {
   biomarkers: number;
   files: number;
@@ -457,6 +565,10 @@ export interface DashboardSummary {
   biologicalAgeDelta?: number | null;
   /** @nullable */
   tenYearStrokeRiskPct?: number | null;
+  /** @nullable */
+  lifestyleScore?: number | null;
+  /** @nullable */
+  lifestyleGrade?: string | null;
   generatedAt: string;
 }
 
