@@ -96,9 +96,17 @@ export function computeBiologicalAge({ profile, biomarkers }: RiskInputs) {
   };
 }
 
+function avgVitalLastNDays(vitals: VitalReading[], kind: string, days: number): number | null {
+  const cutoff = Date.now() - days * 86400000;
+  const items = vitals.filter((v) => v.kind === kind && v.measuredAt.getTime() >= cutoff);
+  if (items.length === 0) return null;
+  return items.reduce((s, v) => s + v.value, 0) / items.length;
+}
+
 export function computeStrokeRisk({ profile, biomarkers, vitals }: RiskInputs) {
-  // Pooled-risk-style heuristic combining classical stroke risk factors.
-  // This is intentionally conservative and explainable; not a regulated calculator.
+  // Pooled-risk-style heuristic combining classical stroke risk factors with
+  // lifestyle modifiers. Intentionally conservative and explainable; not a
+  // regulated calculator.
   const age = profile?.ageYears ?? 0;
   const male = profile?.sex === "male";
   const smoker = !!profile?.smoker;
@@ -106,12 +114,33 @@ export function computeStrokeRisk({ profile, biomarkers, vitals }: RiskInputs) {
   const afib = !!profile?.atrialFibrillation;
   const priorStroke = !!profile?.priorStroke;
 
-  const sbpReading = latestVitalByKind(vitals, "SBP");
-  const sbp = sbpReading?.value ?? profile?.systolicBp ?? 120;
+  // Prefer the most recent BP_SYS / BP_DIA vital readings (last 60 days) over
+  // the static profile value so the risk model tracks recent measurements.
+  const sbpVital = avgVitalLastNDays(vitals, "BP_SYS", 60);
+  const dbpVital = avgVitalLastNDays(vitals, "BP_DIA", 60);
+  const sbp = sbpVital ?? profile?.systolicBp ?? 120;
+  const dbp = dbpVital ?? profile?.diastolicBp ?? 80;
+
   const ldl = latestByCode(biomarkers, "LDL_C")?.value ?? 100;
   const lpa = latestByCode(biomarkers, "LP_A")?.value ?? 50;
   const hba1c = latestByCode(biomarkers, "HBA1C")?.value ?? 5.4;
   const hscrp = latestByCode(biomarkers, "HSCRP")?.value ?? 1;
+
+  // Lifestyle inputs (with safe defaults if unset). Recent vital readings
+  // override the steady-state profile baselines for sleep so daily logging
+  // actually moves the model.
+  const alcohol = profile?.alcoholUnitsPerWeek ?? null;
+  const exerciseDays = profile?.exerciseDaysPerWeek ?? null;
+  const cardioMin = profile?.cardioMinutesPerWeek ?? null;
+  const sleepHours =
+    avgVitalLastNDays(vitals, "SLEEP_HOURS", 14) ??
+    profile?.sleepHoursPerNight ??
+    null;
+  const sleepScore =
+    avgVitalLastNDays(vitals, "SLEEP_SCORE", 14) ??
+    profile?.sleepScore ??
+    null;
+  const stress = profile?.stressLevel ?? null;
 
   // Base annualized hazard increases with age (rough fit to Framingham stroke model).
   const baseAnnual = Math.max(0.0005, 0.00007 * Math.pow(Math.max(age - 30, 0), 1.7));
@@ -135,61 +164,260 @@ export function computeStrokeRisk({ profile, biomarkers, vitals }: RiskInputs) {
     `${Math.round(sbp)} mmHg`,
     1 + Math.max(sbp - 120, 0) * 0.015,
   );
+  addDriver(
+    "Diastolic BP",
+    `${Math.round(dbp)} mmHg`,
+    1 + Math.max(dbp - 80, 0) * 0.01,
+  );
   addDriver("LDL-C", `${ldl} mg/dL`, 1 + Math.max(ldl - 100, 0) * 0.005);
   addDriver("Lp(a)", `${lpa} nmol/L`, 1 + Math.max(lpa - 75, 0) * 0.003);
   addDriver("HbA1c", `${hba1c}%`, 1 + Math.max(hba1c - 5.4, 0) * 0.25);
   addDriver("hs-CRP", `${hscrp} mg/L`, 1 + Math.max(hscrp - 1, 0) * 0.08);
+
+  // Lifestyle modifiers (Larsson 2016 alcohol+stroke; Cappuccio 2011 sleep+stroke;
+  // Lear 2017 PURE physical activity; Steptoe 2012 stress+CVD).
+  if (alcohol != null && alcohol > 7) {
+    addDriver(
+      "Alcohol",
+      `${alcohol} std drinks/wk`,
+      1 + Math.min(0.6, (alcohol - 7) * 0.015),
+    );
+  }
+  if (sleepHours != null && (sleepHours < 6 || sleepHours > 9)) {
+    const dist = sleepHours < 6 ? 6 - sleepHours : sleepHours - 9;
+    addDriver(
+      "Sleep duration",
+      `${sleepHours} h/night`,
+      1 + Math.min(0.4, dist * 0.12),
+    );
+  }
+  if (sleepScore != null && sleepScore < 70) {
+    addDriver(
+      "Sleep quality",
+      `score ${Math.round(sleepScore)}`,
+      1 + Math.min(0.25, (70 - sleepScore) * 0.005),
+    );
+  }
+  if (stress != null && stress >= 7) {
+    addDriver("Chronic stress", `${stress}/10`, 1 + (stress - 6) * 0.05);
+  }
+  // Activity is protective: minutes of cardio per week reduce risk; exercise
+  // days/week also count. Cap protective benefit at ~30%.
+  if (cardioMin != null) {
+    const protect = Math.min(0.3, Math.max(0, cardioMin - 75) / 600);
+    if (protect > 0) {
+      addDriver(
+        "Aerobic activity",
+        `${cardioMin} min/wk`,
+        1 - protect,
+      );
+    }
+  } else if (exerciseDays != null && exerciseDays >= 3) {
+    addDriver(
+      "Exercise days",
+      `${exerciseDays}/wk`,
+      1 - Math.min(0.15, (exerciseDays - 2) * 0.04),
+    );
+  }
 
   const annual = Math.min(baseAnnual * multiplier, 0.08);
   const tenYear = 1 - Math.pow(1 - annual, 10);
   const twentyYear = 1 - Math.pow(1 - annual, 20);
 
   const modifiableImpact: { label: string; action: string; deltaPct: number }[] = [];
-  if (sbp > 120) {
-    const newAnnual = annual / (1 + (sbp - 120) * 0.015);
+  function modifiable(label: string, action: string, divisor: number) {
+    if (divisor <= 1) return;
+    const newAnnual = annual / divisor;
     const newTen = 1 - Math.pow(1 - newAnnual, 10);
     modifiableImpact.push({
-      label: "Lower SBP to 120 mmHg",
-      action: "Lifestyle and antihypertensives",
+      label,
+      action,
       deltaPct: Math.round((tenYear - newTen) * 1000) / 10,
     });
   }
-  if (ldl > 70) {
-    const newAnnual = annual / (1 + (ldl - 100) * 0.005 + 0.1);
-    const newTen = 1 - Math.pow(1 - newAnnual, 10);
-    modifiableImpact.push({
-      label: "Lower LDL-C to 70 mg/dL",
-      action: "Lipid-lowering therapy",
-      deltaPct: Math.round((tenYear - newTen) * 1000) / 10,
-    });
-  }
-  if (smoker) {
-    const newAnnual = annual / 1.8;
-    const newTen = 1 - Math.pow(1 - newAnnual, 10);
-    modifiableImpact.push({
-      label: "Smoking cessation",
-      action: "Quit and remain abstinent",
-      deltaPct: Math.round((tenYear - newTen) * 1000) / 10,
-    });
-  }
-  if (hba1c > 5.7) {
-    const newAnnual = annual / (1 + (hba1c - 5.4) * 0.25);
-    const newTen = 1 - Math.pow(1 - newAnnual, 10);
-    modifiableImpact.push({
-      label: "Lower HbA1c to <5.7%",
-      action: "Diet, resistance training, GLP-1 if appropriate",
-      deltaPct: Math.round((tenYear - newTen) * 1000) / 10,
-    });
-  }
+  if (sbp > 120) modifiable("Lower SBP to 120 mmHg", "Lifestyle and antihypertensives", 1 + (sbp - 120) * 0.015);
+  if (dbp > 80) modifiable("Lower DBP to 80 mmHg", "Cardio fitness, sodium, weight, alcohol reduction", 1 + (dbp - 80) * 0.01);
+  if (ldl > 70) modifiable("Lower LDL-C to 70 mg/dL", "Lipid-lowering therapy", 1 + (ldl - 100) * 0.005 + 0.1);
+  if (smoker) modifiable("Smoking cessation", "Quit and remain abstinent", 1.8);
+  if (hba1c > 5.7) modifiable("Lower HbA1c to <5.7%", "Diet, resistance training, GLP-1 if appropriate", 1 + (hba1c - 5.4) * 0.25);
+  if (alcohol != null && alcohol > 7) modifiable("Reduce alcohol to <=7 drinks/wk", "Cut binge episodes; alcohol-free days", 1 + Math.min(0.6, (alcohol - 7) * 0.015));
+  if (sleepHours != null && sleepHours < 7) modifiable("Reach 7-9 h sleep/night", "Sleep hygiene; rule out OSA if snoring", 1 + Math.min(0.4, (7 - sleepHours) * 0.12));
+  if ((cardioMin ?? 0) < 150) modifiable("Reach 150 min/wk Zone-2", "Add 30 min easy cardio 5 days/wk", 1.18);
 
   return {
     tenYearPct: Math.round(tenYear * 1000) / 10,
     twentyYearPct: Math.round(twentyYear * 1000) / 10,
-    model: "Multiplicative pooled stroke-risk heuristic (educational; not Framingham-certified)",
+    model: "Multiplicative pooled stroke-risk heuristic with lifestyle modifiers (educational; not Framingham-certified)",
     drivers,
     modifiableImpact,
     notes:
-      "Based on age, sex, blood pressure, LDL-C, Lp(a), HbA1c, hs-CRP, smoking, diabetes, atrial fibrillation, and prior stroke. Conservative simplification of pooled cohort equations.",
+      "Based on age, sex, systolic and diastolic BP, LDL-C, Lp(a), HbA1c, hs-CRP, smoking, diabetes, atrial fibrillation, prior stroke, plus lifestyle modifiers (alcohol, sleep duration and quality, aerobic activity, chronic stress). Conservative simplification of pooled cohort equations.",
+    generatedAt: new Date().toISOString(),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Lifestyle Score
+// ---------------------------------------------------------------------------
+// Aggregates the modifiable lifestyle inputs into a single 0-100 score with a
+// per-domain breakdown. Each domain returns a 0-100 sub-score; the overall
+// score is a weighted mean. Designed to be displayed alongside PhenoAge so the
+// user gets a holistic view of wellness, not just blood-derived biology.
+
+export interface LifestyleDomainScore {
+  domain: string;
+  score: number; // 0-100
+  weight: number;
+  value: string;
+  message: string;
+}
+
+export function computeLifestyleScore({ profile, vitals }: RiskInputs) {
+  const domains: LifestyleDomainScore[] = [];
+
+  function clamp(v: number) { return Math.max(0, Math.min(100, v)); }
+
+  // Activity (cardio min + strength sessions + steps)
+  const cardio = profile?.cardioMinutesPerWeek ?? null;
+  const strength = profile?.strengthSessionsPerWeek ?? null;
+  const steps = profile?.stepsPerDay ?? null;
+  if (cardio != null || strength != null || steps != null) {
+    let s = 0; let parts = 0;
+    if (cardio != null) { s += clamp((cardio / 150) * 80 + (cardio >= 150 ? 20 : 0)); parts++; }
+    if (strength != null) { s += clamp((strength / 2) * 70 + (strength >= 2 ? 30 : 0)); parts++; }
+    if (steps != null) { s += clamp((steps / 8000) * 80 + (steps >= 8000 ? 20 : 0)); parts++; }
+    const score = Math.round(s / parts);
+    domains.push({
+      domain: "Movement",
+      score,
+      weight: 25,
+      value: [
+        cardio != null ? `${cardio} min cardio/wk` : null,
+        strength != null ? `${strength} strength/wk` : null,
+        steps != null ? `${Math.round(steps)} steps/day` : null,
+      ].filter(Boolean).join(" · "),
+      message: score >= 75 ? "Hitting evidence-based activity targets." : score >= 50 ? "Approaching targets; add 1-2 sessions or 30 min cardio." : "Activity is the highest-leverage longevity input. Aim for 150+ min cardio and 2 strength sessions weekly.",
+    });
+  }
+
+  // Sleep — prefer recent vital readings so daily logging influences the score.
+  const sleepHoursVital = avgVitalLastNDays(vitals, "SLEEP_HOURS", 14);
+  const sleepScoreVital = avgVitalLastNDays(vitals, "SLEEP_SCORE", 14);
+  const sleepHours = sleepHoursVital ?? profile?.sleepHoursPerNight ?? null;
+  const sleepScore = sleepScoreVital ?? profile?.sleepScore ?? null;
+  if (sleepHours != null || sleepScore != null) {
+    let s = 0; let parts = 0;
+    if (sleepHours != null) {
+      const optimal = sleepHours >= 7 && sleepHours <= 9;
+      const dist = sleepHours < 7 ? 7 - sleepHours : sleepHours > 9 ? sleepHours - 9 : 0;
+      s += optimal ? 95 : clamp(95 - dist * 25);
+      parts++;
+    }
+    if (sleepScore != null) { s += clamp(sleepScore); parts++; }
+    const score = Math.round(s / parts);
+    domains.push({
+      domain: "Sleep",
+      score,
+      weight: 20,
+      value: [
+        sleepHours != null ? `${sleepHours} h/night` : null,
+        sleepScore != null ? `score ${Math.round(sleepScore)}` : null,
+      ].filter(Boolean).join(" · "),
+      message: score >= 75 ? "Sleep is supporting recovery and cognition." : score >= 50 ? "Some sleep deficit. Protect a consistent 7-9 h window." : "Insufficient or poor-quality sleep is driving downstream risk; prioritize fixes before adding training load.",
+    });
+  }
+
+  // Alcohol (lower is better; 0 = 100, 14+ = 0)
+  const alcohol = profile?.alcoholUnitsPerWeek ?? null;
+  if (alcohol != null) {
+    const score = clamp(Math.round(100 - alcohol * 7));
+    domains.push({
+      domain: "Alcohol",
+      score,
+      weight: 15,
+      value: `${alcohol} std drinks/wk`,
+      message: alcohol === 0 ? "No alcohol intake reported — best evidence-based posture." : alcohol <= 4 ? "Low intake; stay below 7/wk and avoid binges." : alcohol <= 7 ? "Moderate intake; weekly cap is the key threshold." : "Above 7/wk increases stroke, AFib, and several cancer risks (Larsson 2016, Lancet 2018).",
+    });
+  }
+
+  // Smoking
+  if (profile?.smoker != null) {
+    domains.push({
+      domain: "Smoking",
+      score: profile.smoker ? 0 : 100,
+      weight: 15,
+      value: profile.smoker ? "current/past smoker" : "non-smoker",
+      message: profile.smoker ? "Cessation is the single highest-impact lifestyle intervention available." : "No tobacco exposure recorded — protective.",
+    });
+  }
+
+  // Stress
+  const stress = profile?.stressLevel ?? null;
+  const mindfulness = profile?.mindfulnessMinutesPerWeek ?? null;
+  if (stress != null || mindfulness != null) {
+    let s = 0; let parts = 0;
+    if (stress != null) { s += clamp(110 - stress * 10); parts++; }
+    if (mindfulness != null) { s += clamp((mindfulness / 60) * 80 + (mindfulness >= 60 ? 20 : 0)); parts++; }
+    const score = Math.round(s / parts);
+    domains.push({
+      domain: "Stress & recovery",
+      score,
+      weight: 10,
+      value: [
+        stress != null ? `stress ${stress}/10` : null,
+        mindfulness != null ? `${mindfulness} min mindfulness/wk` : null,
+      ].filter(Boolean).join(" · "),
+      message: score >= 75 ? "Stress is well-managed." : score >= 50 ? "Add a daily 10-min decompression block." : "Chronic stress elevates BP, cortisol, and CV risk; consider a structured practice (CBT, breathwork, structured exercise).",
+    });
+  }
+
+  // Diet pattern (qualitative weighting)
+  const diet = profile?.dietPattern ?? null;
+  if (diet) {
+    const map: Record<string, number> = {
+      mediterranean: 90,
+      "low-carb": 75,
+      vegetarian: 80,
+      vegan: 80,
+      omnivore: 65,
+      other: 60,
+    };
+    const score = map[diet.toLowerCase()] ?? 60;
+    domains.push({
+      domain: "Diet pattern",
+      score,
+      weight: 15,
+      value: diet,
+      message: score >= 80 ? "Pattern aligns with high-evidence longevity diets (PREDIMED, EPIC)." : "Consider increasing whole-food, plant-forward intake and reducing ultra-processed foods.",
+    });
+  }
+
+  if (domains.length === 0) {
+    return {
+      score: null,
+      grade: null,
+      domains: [],
+      message: "Add lifestyle inputs (sleep, exercise, alcohol, diet, stress) on the Profile page to see your lifestyle score.",
+      generatedAt: new Date().toISOString(),
+    };
+  }
+
+  const totalWeight = domains.reduce((s, d) => s + d.weight, 0);
+  const weighted = domains.reduce((s, d) => s + d.score * d.weight, 0);
+  const score = Math.round(weighted / totalWeight);
+  const grade = score >= 85 ? "Excellent" : score >= 70 ? "Strong" : score >= 55 ? "Moderate" : score >= 40 ? "At Risk" : "High Risk";
+
+  return {
+    score,
+    grade,
+    domains,
+    message:
+      score >= 70
+        ? "Lifestyle inputs are working in your favor. Maintain consistency."
+        : score >= 50
+        ? "Several lifestyle levers have meaningful upside. Focus on the lowest-scoring domain first."
+        : "Lifestyle is currently a major driver of your overall risk profile. The domain breakdown shows where to start.",
+    notes: "Weighted composite of activity, sleep, alcohol, smoking, stress, and diet, scaled to evidence-based reference targets.",
     generatedAt: new Date().toISOString(),
   };
 }

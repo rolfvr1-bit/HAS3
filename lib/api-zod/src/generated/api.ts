@@ -155,6 +155,32 @@ export const GetProfileResponse = zod.object({
   medicalHistory: zod.string().nullish(),
   allergies: zod.string().nullish(),
   notes: zod.string().nullish(),
+  alcoholUnitsPerWeek: zod
+    .number()
+    .nullish()
+    .describe("Standard drinks per week (1 unit = 10g pure ethanol)"),
+  exerciseDaysPerWeek: zod.number().nullish(),
+  cardioMinutesPerWeek: zod.number().nullish(),
+  strengthSessionsPerWeek: zod.number().nullish(),
+  stepsPerDay: zod.number().nullish(),
+  sleepHoursPerNight: zod.number().nullish(),
+  sleepScore: zod
+    .number()
+    .nullish()
+    .describe("Average wearable-derived sleep score 0-100"),
+  stressLevel: zod
+    .number()
+    .nullish()
+    .describe("Self-rated 1 (low) - 10 (very high)"),
+  caffeineCupsPerDay: zod.number().nullish(),
+  mindfulnessMinutesPerWeek: zod.number().nullish(),
+  dietPattern: zod
+    .string()
+    .nullish()
+    .describe(
+      "mediterranean | low-carb | omnivore | vegetarian | vegan | other",
+    ),
+  lifestyleNotes: zod.string().nullish(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date(),
 });
@@ -183,6 +209,18 @@ export const UpsertProfileBody = zod.object({
   medicalHistory: zod.string().nullish(),
   allergies: zod.string().nullish(),
   notes: zod.string().nullish(),
+  alcoholUnitsPerWeek: zod.number().nullish(),
+  exerciseDaysPerWeek: zod.number().nullish(),
+  cardioMinutesPerWeek: zod.number().nullish(),
+  strengthSessionsPerWeek: zod.number().nullish(),
+  stepsPerDay: zod.number().nullish(),
+  sleepHoursPerNight: zod.number().nullish(),
+  sleepScore: zod.number().nullish(),
+  stressLevel: zod.number().nullish(),
+  caffeineCupsPerDay: zod.number().nullish(),
+  mindfulnessMinutesPerWeek: zod.number().nullish(),
+  dietPattern: zod.string().nullish(),
+  lifestyleNotes: zod.string().nullish(),
 });
 
 export const UpsertProfileResponse = zod.object({
@@ -208,6 +246,32 @@ export const UpsertProfileResponse = zod.object({
   medicalHistory: zod.string().nullish(),
   allergies: zod.string().nullish(),
   notes: zod.string().nullish(),
+  alcoholUnitsPerWeek: zod
+    .number()
+    .nullish()
+    .describe("Standard drinks per week (1 unit = 10g pure ethanol)"),
+  exerciseDaysPerWeek: zod.number().nullish(),
+  cardioMinutesPerWeek: zod.number().nullish(),
+  strengthSessionsPerWeek: zod.number().nullish(),
+  stepsPerDay: zod.number().nullish(),
+  sleepHoursPerNight: zod.number().nullish(),
+  sleepScore: zod
+    .number()
+    .nullish()
+    .describe("Average wearable-derived sleep score 0-100"),
+  stressLevel: zod
+    .number()
+    .nullish()
+    .describe("Self-rated 1 (low) - 10 (very high)"),
+  caffeineCupsPerDay: zod.number().nullish(),
+  mindfulnessMinutesPerWeek: zod.number().nullish(),
+  dietPattern: zod
+    .string()
+    .nullish()
+    .describe(
+      "mediterranean | low-carb | omnivore | vegetarian | vegan | other",
+    ),
+  lifestyleNotes: zod.string().nullish(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date(),
 });
@@ -342,7 +406,11 @@ export const ListVitalsQueryParams = zod.object({
 export const ListVitalsResponseItem = zod.object({
   id: zod.number(),
   userId: zod.string(),
-  kind: zod.string().describe("RHR | HRV | VO2_MAX | WEIGHT | BODY_FAT_PCT"),
+  kind: zod
+    .string()
+    .describe(
+      "RHR | HRV | VO2_MAX | WEIGHT | BODY_FAT_PCT | BP_SYS | BP_DIA | SLEEP_SCORE | SLEEP_HOURS",
+    ),
   value: zod.number(),
   unit: zod.string(),
   measuredAt: zod.coerce.date(),
@@ -358,6 +426,28 @@ export const CreateVitalBody = zod.object({
   kind: zod.string(),
   value: zod.number(),
   unit: zod.string(),
+  measuredAt: zod.coerce.date(),
+  notes: zod.string().nullish(),
+});
+
+/**
+ * @summary Atomically record paired systolic and diastolic BP readings
+ */
+export const createBloodPressureBodySystolicMin = 60;
+export const createBloodPressureBodySystolicMax = 260;
+
+export const createBloodPressureBodyDiastolicMin = 30;
+export const createBloodPressureBodyDiastolicMax = 180;
+
+export const CreateBloodPressureBody = zod.object({
+  systolic: zod
+    .number()
+    .min(createBloodPressureBodySystolicMin)
+    .max(createBloodPressureBodySystolicMax),
+  diastolic: zod
+    .number()
+    .min(createBloodPressureBodyDiastolicMin)
+    .max(createBloodPressureBodyDiastolicMax),
   measuredAt: zod.coerce.date(),
   notes: zod.string().nullish(),
 });
@@ -551,6 +641,29 @@ export const GetVo2TargetResponse = zod.object({
 });
 
 /**
+ * @summary Composite lifestyle score with per-domain breakdown
+ */
+export const GetLifestyleScoreResponse = zod.object({
+  score: zod.number().nullish().describe("0-100 weighted overall score"),
+  grade: zod
+    .string()
+    .nullish()
+    .describe("Excellent | Strong | Moderate | At Risk | High Risk"),
+  domains: zod.array(
+    zod.object({
+      domain: zod.string(),
+      score: zod.number().describe("0-100 sub-score"),
+      weight: zod.number(),
+      value: zod.string(),
+      message: zod.string(),
+    }),
+  ),
+  message: zod.string(),
+  notes: zod.string().nullish(),
+  generatedAt: zod.coerce.date(),
+});
+
+/**
  * @summary High level dashboard summary
  */
 export const GetDashboardSummaryResponse = zod.object({
@@ -570,6 +683,8 @@ export const GetDashboardSummaryResponse = zod.object({
   recoveryStatus: zod.string().nullish(),
   biologicalAgeDelta: zod.number().nullish(),
   tenYearStrokeRiskPct: zod.number().nullish(),
+  lifestyleScore: zod.number().nullish(),
+  lifestyleGrade: zod.string().nullish(),
   generatedAt: zod.coerce.date(),
 });
 

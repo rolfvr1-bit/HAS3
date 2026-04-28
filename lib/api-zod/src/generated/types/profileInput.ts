@@ -47,4 +47,28 @@ export interface ProfileInput {
   allergies?: string | null;
   /** @nullable */
   notes?: string | null;
+  /** @nullable */
+  alcoholUnitsPerWeek?: number | null;
+  /** @nullable */
+  exerciseDaysPerWeek?: number | null;
+  /** @nullable */
+  cardioMinutesPerWeek?: number | null;
+  /** @nullable */
+  strengthSessionsPerWeek?: number | null;
+  /** @nullable */
+  stepsPerDay?: number | null;
+  /** @nullable */
+  sleepHoursPerNight?: number | null;
+  /** @nullable */
+  sleepScore?: number | null;
+  /** @nullable */
+  stressLevel?: number | null;
+  /** @nullable */
+  caffeineCupsPerDay?: number | null;
+  /** @nullable */
+  mindfulnessMinutesPerWeek?: number | null;
+  /** @nullable */
+  dietPattern?: string | null;
+  /** @nullable */
+  lifestyleNotes?: string | null;
 }

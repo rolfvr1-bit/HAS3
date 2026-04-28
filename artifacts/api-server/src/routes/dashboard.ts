@@ -12,6 +12,7 @@ import {
 import { findCatalogEntry, classifyZone } from "../lib/biomarkerCatalog";
 import {
   computeBiologicalAge,
+  computeLifestyleScore,
   computeRecoveryStatus,
   computeStrokeRisk,
 } from "../lib/risk";
@@ -88,6 +89,11 @@ router.get("/dashboard/summary", async (req: Request, res: Response) => {
     biomarkers,
     vitals,
   });
+  const lifestyle = computeLifestyleScore({
+    profile: profile ?? null,
+    biomarkers,
+    vitals,
+  });
 
   const supplementsCount = meds.filter((m) => m.kind === "SUPPLEMENT").length;
   const medsCount = meds.filter((m) => m.kind === "MEDICATION").length;
@@ -118,6 +124,8 @@ router.get("/dashboard/summary", async (req: Request, res: Response) => {
     recoveryStatus: recovery.status,
     biologicalAgeDelta: bioAge.delta,
     tenYearStrokeRiskPct: stroke.tenYearPct,
+    lifestyleScore: lifestyle.score,
+    lifestyleGrade: lifestyle.grade,
     generatedAt: new Date().toISOString(),
   });
 });

@@ -427,6 +427,24 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/VitalReading"
+  /vitals/blood-pressure:
+    post:
+      tags: [Vitals]
+      operationId: createBloodPressure
+      summary: Atomically record paired systolic and diastolic BP readings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BloodPressureInput"
+      responses:
+        "201":
+          description: Created BP pair
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BloodPressurePair"
   /vitals/{id}:
     delete:
       tags: [Vitals]
@@ -656,6 +674,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Vo2Target"
+  /risk/lifestyle:
+    get:
+      tags: [Risk]
+      operationId: getLifestyleScore
+      summary: Composite lifestyle score with per-domain breakdown
+      responses:
+        "200":
+          description: Lifestyle score
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LifestyleScore"
 
   # ----- Dashboard summaries -----
   /dashboard/summary:
@@ -905,6 +935,18 @@ components:
         medicalHistory: { type: [string, 'null'] }
         allergies: { type: [string, 'null'] }
         notes: { type: [string, 'null'] }
+        alcoholUnitsPerWeek: { type: [number, 'null'], description: "Standard drinks per week (1 unit = 10g pure ethanol)" }
+        exerciseDaysPerWeek: { type: [number, 'null'] }
+        cardioMinutesPerWeek: { type: [number, 'null'] }
+        strengthSessionsPerWeek: { type: [number, 'null'] }
+        stepsPerDay: { type: [number, 'null'] }
+        sleepHoursPerNight: { type: [number, 'null'] }
+        sleepScore: { type: [number, 'null'], description: "Average wearable-derived sleep score 0-100" }
+        stressLevel: { type: [number, 'null'], description: "Self-rated 1 (low) - 10 (very high)" }
+        caffeineCupsPerDay: { type: [number, 'null'] }
+        mindfulnessMinutesPerWeek: { type: [number, 'null'] }
+        dietPattern: { type: [string, 'null'], description: "mediterranean | low-carb | omnivore | vegetarian | vegan | other" }
+        lifestyleNotes: { type: [string, 'null'] }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
     ProfileInput:
@@ -930,6 +972,18 @@ components:
         medicalHistory: { type: [string, 'null'] }
         allergies: { type: [string, 'null'] }
         notes: { type: [string, 'null'] }
+        alcoholUnitsPerWeek: { type: [number, 'null'] }
+        exerciseDaysPerWeek: { type: [number, 'null'] }
+        cardioMinutesPerWeek: { type: [number, 'null'] }
+        strengthSessionsPerWeek: { type: [number, 'null'] }
+        stepsPerDay: { type: [number, 'null'] }
+        sleepHoursPerNight: { type: [number, 'null'] }
+        sleepScore: { type: [number, 'null'] }
+        stressLevel: { type: [number, 'null'] }
+        caffeineCupsPerDay: { type: [number, 'null'] }
+        mindfulnessMinutesPerWeek: { type: [number, 'null'] }
+        dietPattern: { type: [string, 'null'] }
+        lifestyleNotes: { type: [string, 'null'] }
 
     # ----- Biomarkers -----
     BiomarkerCatalogItem:
@@ -1008,7 +1062,7 @@ components:
       properties:
         id: { type: integer }
         userId: { type: string }
-        kind: { type: string, description: "RHR | HRV | VO2_MAX | WEIGHT | BODY_FAT_PCT" }
+        kind: { type: string, description: "RHR | HRV | VO2_MAX | WEIGHT | BODY_FAT_PCT | BP_SYS | BP_DIA | SLEEP_SCORE | SLEEP_HOURS" }
         value: { type: number }
         unit: { type: string }
         measuredAt: { type: string, format: date-time }
@@ -1023,6 +1077,20 @@ components:
         unit: { type: string }
         measuredAt: { type: string, format: date-time }
         notes: { type: [string, 'null'] }
+    BloodPressureInput:
+      type: object
+      required: [systolic, diastolic, measuredAt]
+      properties:
+        systolic: { type: number, minimum: 60, maximum: 260 }
+        diastolic: { type: number, minimum: 30, maximum: 180 }
+        measuredAt: { type: string, format: date-time }
+        notes: { type: [string, 'null'] }
+    BloodPressurePair:
+      type: object
+      required: [systolic, diastolic]
+      properties:
+        systolic: { $ref: "#/components/schemas/VitalReading" }
+        diastolic: { $ref: "#/components/schemas/VitalReading" }
     RecoveryStatus:
       type: object
       required: [score, status, message]
@@ -1175,6 +1243,30 @@ components:
         weeklyVo2IntervalMinutes: { type: number }
         generatedAt: { type: string, format: date-time }
 
+    # ----- Lifestyle score -----
+    LifestyleDomainScore:
+      type: object
+      required: [domain, score, weight, value, message]
+      properties:
+        domain: { type: string }
+        score: { type: number, description: "0-100 sub-score" }
+        weight: { type: number }
+        value: { type: string }
+        message: { type: string }
+    LifestyleScore:
+      type: object
+      required: [domains, message, generatedAt]
+      properties:
+        score: { type: [number, 'null'], description: "0-100 weighted overall score" }
+        grade: { type: [string, 'null'], description: "Excellent | Strong | Moderate | At Risk | High Risk" }
+        domains:
+          type: array
+          items:
+            $ref: "#/components/schemas/LifestyleDomainScore"
+        message: { type: string }
+        notes: { type: [string, 'null'] }
+        generatedAt: { type: string, format: date-time }
+
     # ----- Dashboard summary -----
     DashboardSummary:
       type: object
@@ -1204,6 +1296,8 @@ components:
         recoveryStatus: { type: [string, 'null'] }
         biologicalAgeDelta: { type: [number, 'null'] }
         tenYearStrokeRiskPct: { type: [number, 'null'] }
+        lifestyleScore: { type: [number, 'null'] }
+        lifestyleGrade: { type: [string, 'null'] }
         generatedAt: { type: string, format: date-time }
 
     # ----- Analyses -----

@@ -71,7 +71,7 @@ export default function Dashboard() {
       </div>
       <div ref={exportRef} className="space-y-8 bg-background p-2">
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
         <Card className="border-border/60 shadow-sm bg-card/50 backdrop-blur-sm">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground uppercase tracking-wider">Recovery Status</CardTitle>
@@ -107,6 +107,22 @@ export default function Dashboard() {
               <span className="text-4xl font-serif font-medium">
                 {summary?.tenYearStrokeRiskPct != null ? `${summary.tenYearStrokeRiskPct.toFixed(1)}%` : "--"}
               </span>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="border-border/60 shadow-sm bg-card/50 backdrop-blur-sm" data-testid="card-lifestyle-score">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground uppercase tracking-wider">Lifestyle Score</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-baseline gap-2">
+              <span className="text-4xl font-serif font-medium">
+                {summary?.lifestyleScore != null ? summary.lifestyleScore : "--"}
+              </span>
+              {summary?.lifestyleGrade && (
+                <span className="text-muted-foreground">{summary.lifestyleGrade}</span>
+              )}
             </div>
           </CardContent>
         </Card>
