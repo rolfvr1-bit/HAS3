@@ -575,7 +575,7 @@ export interface DashboardSummary {
 export interface Analysis {
   id: number;
   userId: string;
-  /** DOSSIER | DOCTOR_SUMMARY */
+  /** DOSSIER | DOCTOR_SUMMARY | SUPPLEMENTS */
   kind: string;
   title: string;
   markdown: string;
@@ -587,7 +587,7 @@ export interface Analysis {
 }
 
 export interface AnalysisGenerationInput {
-  /** DOSSIER | DOCTOR_SUMMARY */
+  /** DOSSIER | DOCTOR_SUMMARY | SUPPLEMENTS */
   kind: string;
   /**
    * Optional emphasis or question
@@ -627,14 +627,14 @@ export type ListVitalsParams = {
 
 export type ListAnalysesParams = {
   /**
-   * Filter by kind (DOSSIER, DOCTOR_SUMMARY)
+   * Filter by kind (DOSSIER, DOCTOR_SUMMARY, SUPPLEMENTS)
    */
   kind?: string;
 };
 
 export type GetLatestAnalysisParams = {
   /**
-   * DOSSIER or DOCTOR_SUMMARY
+   * DOSSIER, DOCTOR_SUMMARY, or SUPPLEMENTS
    */
   kind: string;
 };

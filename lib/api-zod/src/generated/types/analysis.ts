@@ -9,7 +9,7 @@
 export interface Analysis {
   id: number;
   userId: string;
-  /** DOSSIER | DOCTOR_SUMMARY */
+  /** DOSSIER | DOCTOR_SUMMARY | SUPPLEMENTS */
   kind: string;
   title: string;
   markdown: string;

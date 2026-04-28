@@ -7,6 +7,7 @@ import {
   FileText, 
   Heart, 
   LayoutDashboard, 
+  Leaf,
   LogOut, 
   Pill, 
   ShieldAlert, 
@@ -27,6 +28,7 @@ const NAV_ITEMS = [
   { href: "/risk", label: "Risk Model", icon: ShieldAlert },
   { href: "/dossier", label: "Dossier", icon: FileText },
   { href: "/doctor-summary", label: "Doctor Summary", icon: Heart },
+  { href: "/supplements", label: "Supplements", icon: Leaf },
 ];
 
 export function Layout({ children }: { children: React.ReactNode }) {

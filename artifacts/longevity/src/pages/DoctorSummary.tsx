@@ -5,7 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { FileText, Download, Loader2, RefreshCw } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
-import { marked } from "marked";
+import { renderSafeMarkdown } from "@/lib/safeMarkdown";
 import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
 
@@ -35,7 +35,7 @@ export default function DoctorSummary() {
     // classes here because Tailwind v4 emits oklch() colors that html2canvas
     // (used by jsPDF.html under the hood) cannot parse, which was causing the
     // export to silently fail.
-    const html = await marked.parse(summary.markdown);
+    const html = renderSafeMarkdown(summary.markdown);
     const container = document.createElement("div");
     // Render fully onscreen but parked far to the left so the user does not
     // see it. We must NOT use visibility:hidden, display:none, or opacity:0
@@ -174,7 +174,7 @@ export default function DoctorSummary() {
           <CardContent className="p-0">
             <div 
               className="prose prose-sm prose-slate max-w-none p-8 md:p-12 text-slate-800 prose-headings:font-serif prose-headings:font-medium prose-h1:text-2xl prose-h1:border-b prose-h1:pb-2 prose-h2:text-lg prose-h2:mt-4 prose-h2:mb-2 prose-p:my-1 prose-li:my-0.5 prose-ul:my-2 prose-table:my-4"
-              dangerouslySetInnerHTML={{ __html: marked.parse(summary.markdown) as string }}
+              dangerouslySetInnerHTML={{ __html: renderSafeMarkdown(summary.markdown) }}
             />
             <div className="px-8 md:px-12 py-6 border-t border-slate-200 bg-slate-50 text-[10px] text-slate-500 text-center italic">
               This document is for educational purposes and clinical decision support only. It does not constitute medical advice and is not a substitute for evaluation by a licensed clinician. Discuss all findings with your doctor before acting on them.

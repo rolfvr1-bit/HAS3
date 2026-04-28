@@ -8,7 +8,7 @@
 
 export type ListAnalysesParams = {
   /**
-   * Filter by kind (DOSSIER, DOCTOR_SUMMARY)
+   * Filter by kind (DOSSIER, DOCTOR_SUMMARY, SUPPLEMENTS)
    */
   kind?: string;
 };

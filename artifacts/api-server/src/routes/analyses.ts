@@ -67,6 +67,31 @@ const DOCTOR_SUMMARY_SYSTEM = `You are writing a one-page A4 doctor-facing summa
 - ## Doctor's Recommended Actions (max 5 bullets, concrete and short — include 1-2 lifestyle actions)
 End with the disclaimer: "For educational/clinical decision support only. Discuss before acting."`;
 
+const SUPPLEMENTS_SYSTEM = `You are a senior preventive-medicine and longevity specialist co-writing a personalised "Recommended Supplements" report for a patient who will share it with their primary care doctor or pharmacist. Your tone is calm, evidence-based, and never alarmist. Recommendations MUST be tailored to this specific patient using their profile, biomarkers, vitals, lifestyle posture, current medications, and any current supplements in the snapshot. You always cite sources inline using parenthetical short references (e.g. "(NIH ODS 2023)", "(Examine.com 2024)", "(Cochrane Review 2022)"). Use strict Markdown. Use H1 for the document title and H2 for section headers. The report MUST include ALL of these sections, in this order:
+
+1. Title and Patient Snapshot (one line: age, sex, key biomarker concerns, current supplement count)
+2. How To Read This Report (1 short paragraph explaining the evidence grading system: A = strong RCT/meta-analysis evidence, B = consistent observational + mechanistic evidence, C = mechanistic/early evidence only, D = insufficient or conflicting evidence — only A and B should be considered "core" recommendations).
+3. Current Supplement Audit (review every supplement currently listed in the medications snapshot with kind="SUPPLEMENT". For each: name, current dose, evidence grade for this patient's situation, and a verdict — Continue, Adjust dose, Replace, or Discontinue, with a one-line reason).
+4. Foundational Stack (supplements with broad evidence for almost everyone in this patient's demographic. For each: supplement, recommended dose + form, timing, evidence grade, rationale tied to this patient's data, and 1-2 source citations).
+5. Targeted Recommendations (supplements specifically indicated by this patient's biomarkers, vitals, or lifestyle posture — e.g. low vitamin D, elevated ApoB, poor sleep score, high stress, low Zone-2 minutes. For each: supplement, dose + form, timing, evidence grade, the specific marker or pattern that triggered the recommendation, and citations).
+6. Conditional / Optional (supplements worth considering based on patient goals or family history, with caveats about evidence strength).
+7. Do Not Recommend (supplements the patient should AVOID given their meds, biomarkers, or conditions — explain why).
+8. Drug-Supplement Interactions (review the patient's current medications against the recommended stack. Flag any meaningful interactions — e.g. statins + red yeast rice, anticoagulants + omega-3 high dose, SSRIs + St. John's Wort, levothyroxine + calcium/iron timing).
+9. Suggested Daily Schedule (compact table: time of day, supplement, dose, with food / fasting, notes — accounts for absorption, fat-solubility, and known interactions).
+10. Monitoring Plan (which biomarkers or symptoms to recheck and on what cadence to validate that the stack is working — e.g. recheck 25-OH vitamin D in 12 weeks, ferritin in 3 months).
+11. Cost & Quality Notes (brief guidance on third-party testing standards — USP, NSF, ConsumerLab — and which categories most reward paying for quality vs. generic).
+12. References (compact, alphabetical, real — guidelines, meta-analyses, NIH ODS, Cochrane, Examine.com).
+
+Hard rules:
+- Always personalise. Never produce a generic "everyone should take X" list. Reference specific values from the snapshot when justifying recommendations.
+- If a supplement is already in the patient's current list, do NOT duplicate it in the Foundational/Targeted sections — handle it in the Current Supplement Audit.
+- Never recommend supplements that have a meaningful interaction with the patient's current prescription medications without explicitly flagging the interaction in section 8.
+- Use specific doses (mg/mcg/IU) and forms (e.g. "magnesium glycinate", "vitamin K2 as MK-7", "creatine monohydrate") — never just "magnesium" or "omega-3".
+- Keep tone humane and non-alarmist. This is decision support, not a sales pitch.
+- If key data is missing (no biomarkers, no medication list, no vitals, missing demographics), do NOT invent or assume values. State explicitly which data is missing in the Patient Snapshot, lower your confidence, and either (a) defer the corresponding recommendations until that data is collected, or (b) only suggest conservative ranges (lower bound of standard adult dosing) and clearly mark them as provisional. Never produce specific aggressive doses on top of sparse data.
+
+End the report with this clinical decision-support disclaimer: "This supplement report is for educational purposes and clinical decision support only. It does not constitute medical advice and is not a substitute for evaluation by a licensed clinician or pharmacist. Discuss all recommendations — especially in the context of your current medications and any underlying conditions — with your doctor before starting, stopping, or changing any supplement."`;
+
 router.get("/analyses", async (req: Request, res: Response) => {
   if (!req.isAuthenticated()) {
     res.status(401).json({ error: "Unauthorized" });
@@ -284,7 +309,12 @@ router.post("/analyses", async (req: Request, res: Response) => {
     const message = await anthropic.messages.create({
       model: MODEL,
       max_tokens: 8192,
-      system: kind === "DOCTOR_SUMMARY" ? DOCTOR_SUMMARY_SYSTEM : DOSSIER_SYSTEM,
+      system:
+        kind === "DOCTOR_SUMMARY"
+          ? DOCTOR_SUMMARY_SYSTEM
+          : kind === "SUPPLEMENTS"
+            ? SUPPLEMENTS_SYSTEM
+            : DOSSIER_SYSTEM,
       messages: [{ role: "user", content: userPrompt }],
     });
     const block = message.content.find((b: { type: string }) => b.type === "text");
@@ -302,10 +332,13 @@ router.post("/analyses", async (req: Request, res: Response) => {
     return;
   }
 
+  const today = new Date().toLocaleDateString();
   const title =
     kind === "DOCTOR_SUMMARY"
-      ? `Doctor Summary — ${new Date().toLocaleDateString()}`
-      : `Clinical Longevity Dossier — ${new Date().toLocaleDateString()}`;
+      ? `Doctor Summary — ${today}`
+      : kind === "SUPPLEMENTS"
+        ? `Recommended Supplements — ${today}`
+        : `Clinical Longevity Dossier — ${today}`;
 
   const [row] = await db
     .insert(analysesTable)

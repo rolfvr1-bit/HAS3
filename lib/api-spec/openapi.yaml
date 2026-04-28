@@ -711,7 +711,7 @@ paths:
         - name: kind
           in: query
           required: false
-          description: Filter by kind (DOSSIER, DOCTOR_SUMMARY)
+          description: Filter by kind (DOSSIER, DOCTOR_SUMMARY, SUPPLEMENTS)
           schema:
             type: string
       responses:
@@ -792,7 +792,7 @@ paths:
         - name: kind
           in: query
           required: true
-          description: DOSSIER or DOCTOR_SUMMARY
+          description: DOSSIER, DOCTOR_SUMMARY, or SUPPLEMENTS
           schema:
             type: string
       responses:
@@ -1307,7 +1307,7 @@ components:
       properties:
         id: { type: integer }
         userId: { type: string }
-        kind: { type: string, description: "DOSSIER | DOCTOR_SUMMARY" }
+        kind: { type: string, description: "DOSSIER | DOCTOR_SUMMARY | SUPPLEMENTS" }
         title: { type: string }
         markdown: { type: string }
         modelUsed: { type: [string, 'null'] }
@@ -1317,5 +1317,5 @@ components:
       type: object
       required: [kind]
       properties:
-        kind: { type: string, description: "DOSSIER | DOCTOR_SUMMARY" }
+        kind: { type: string, description: "DOSSIER | DOCTOR_SUMMARY | SUPPLEMENTS" }
         focus: { type: [string, 'null'], description: "Optional emphasis or question" }
