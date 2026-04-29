@@ -40,6 +40,7 @@ import {
   Scale,
   Gauge,
   Moon,
+  ExternalLink,
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -308,6 +309,16 @@ export default function Vitals() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Button variant="outline" asChild data-testid="garmin-link">
+            <a
+              href="https://connect.garmin.com/modern/daily-summary/"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Open my health stats in Garmin Connect (opens in a new tab)"
+            >
+              <ExternalLink className="h-4 w-4 mr-2" /> Garmin Connect
+            </a>
+          </Button>
           <Dialog open={bpOpen} onOpenChange={setBpOpen}>
             <DialogTrigger asChild>
               <Button variant="outline" data-testid="log-bp">
