@@ -51,6 +51,15 @@ function emptyProfile(userId: string) {
     mindfulnessMinutesPerWeek: null,
     dietPattern: null,
     lifestyleNotes: null,
+    endometriosisDiagnosed: null,
+    acneIssues: null,
+    excessiveHairGrowth: null,
+    scalpHairThinning: null,
+    bodyOdorIssues: null,
+    excessivePeriodPain: null,
+    menorrhagia: null,
+    oligomenorrhea: null,
+    amenorrhea: null,
     createdAt: now,
     updatedAt: now,
   };
@@ -118,6 +127,18 @@ router.put("/profile", async (req: Request, res: Response) => {
     mindfulnessMinutesPerWeek: data.mindfulnessMinutesPerWeek ?? null,
     dietPattern: data.dietPattern ?? null,
     lifestyleNotes: data.lifestyleNotes ?? null,
+    // Female-specific reproductive & hormonal flags. We persist these
+    // regardless of sex so a sex change does not silently nuke prior
+    // answers; the UI gates whether they're shown / collected.
+    endometriosisDiagnosed: data.endometriosisDiagnosed ?? null,
+    acneIssues: data.acneIssues ?? null,
+    excessiveHairGrowth: data.excessiveHairGrowth ?? null,
+    scalpHairThinning: data.scalpHairThinning ?? null,
+    bodyOdorIssues: data.bodyOdorIssues ?? null,
+    excessivePeriodPain: data.excessivePeriodPain ?? null,
+    menorrhagia: data.menorrhagia ?? null,
+    oligomenorrhea: data.oligomenorrhea ?? null,
+    amenorrhea: data.amenorrhea ?? null,
   };
   const [profile] = await db
     .insert(profilesTable)

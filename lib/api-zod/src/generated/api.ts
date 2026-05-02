@@ -181,6 +181,48 @@ export const GetProfileResponse = zod.object({
       "mediterranean | low-carb | omnivore | vegetarian | vegan | other",
     ),
   lifestyleNotes: zod.string().nullish(),
+  endometriosisDiagnosed: zod
+    .boolean()
+    .nullish()
+    .describe("Female-only: prior endometriosis diagnosis."),
+  acneIssues: zod
+    .boolean()
+    .nullish()
+    .describe("Female-only: ongoing problems with acne."),
+  excessiveHairGrowth: zod
+    .boolean()
+    .nullish()
+    .describe(
+      "Female-only: hirsutism — excessive bodily or facial hair growth.",
+    ),
+  scalpHairThinning: zod
+    .boolean()
+    .nullish()
+    .describe("Female-only: androgenic-pattern scalp hair thinning."),
+  bodyOdorIssues: zod
+    .boolean()
+    .nullish()
+    .describe("Female-only: ongoing problems with body odour."),
+  excessivePeriodPain: zod
+    .boolean()
+    .nullish()
+    .describe("Female-only: dysmenorrhea — excessive period pain."),
+  menorrhagia: zod
+    .boolean()
+    .nullish()
+    .describe(
+      "Female-only: menorrhagia — abnormally heavy or prolonged periods.",
+    ),
+  oligomenorrhea: zod
+    .boolean()
+    .nullish()
+    .describe(
+      "Female-only: oligomenorrhea — infrequent periods (cycles > 35 days).",
+    ),
+  amenorrhea: zod
+    .boolean()
+    .nullish()
+    .describe("Female-only: amenorrhea — absence of menstruation."),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date(),
 });
@@ -221,6 +263,15 @@ export const UpsertProfileBody = zod.object({
   mindfulnessMinutesPerWeek: zod.number().nullish(),
   dietPattern: zod.string().nullish(),
   lifestyleNotes: zod.string().nullish(),
+  endometriosisDiagnosed: zod.boolean().nullish(),
+  acneIssues: zod.boolean().nullish(),
+  excessiveHairGrowth: zod.boolean().nullish(),
+  scalpHairThinning: zod.boolean().nullish(),
+  bodyOdorIssues: zod.boolean().nullish(),
+  excessivePeriodPain: zod.boolean().nullish(),
+  menorrhagia: zod.boolean().nullish(),
+  oligomenorrhea: zod.boolean().nullish(),
+  amenorrhea: zod.boolean().nullish(),
 });
 
 export const UpsertProfileResponse = zod.object({
@@ -272,6 +323,48 @@ export const UpsertProfileResponse = zod.object({
       "mediterranean | low-carb | omnivore | vegetarian | vegan | other",
     ),
   lifestyleNotes: zod.string().nullish(),
+  endometriosisDiagnosed: zod
+    .boolean()
+    .nullish()
+    .describe("Female-only: prior endometriosis diagnosis."),
+  acneIssues: zod
+    .boolean()
+    .nullish()
+    .describe("Female-only: ongoing problems with acne."),
+  excessiveHairGrowth: zod
+    .boolean()
+    .nullish()
+    .describe(
+      "Female-only: hirsutism — excessive bodily or facial hair growth.",
+    ),
+  scalpHairThinning: zod
+    .boolean()
+    .nullish()
+    .describe("Female-only: androgenic-pattern scalp hair thinning."),
+  bodyOdorIssues: zod
+    .boolean()
+    .nullish()
+    .describe("Female-only: ongoing problems with body odour."),
+  excessivePeriodPain: zod
+    .boolean()
+    .nullish()
+    .describe("Female-only: dysmenorrhea — excessive period pain."),
+  menorrhagia: zod
+    .boolean()
+    .nullish()
+    .describe(
+      "Female-only: menorrhagia — abnormally heavy or prolonged periods.",
+    ),
+  oligomenorrhea: zod
+    .boolean()
+    .nullish()
+    .describe(
+      "Female-only: oligomenorrhea — infrequent periods (cycles > 35 days).",
+    ),
+  amenorrhea: zod
+    .boolean()
+    .nullish()
+    .describe("Female-only: amenorrhea — absence of menstruation."),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date(),
 });

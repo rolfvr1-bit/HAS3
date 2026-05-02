@@ -54,6 +54,16 @@ const profileSchema = z.object({
   mindfulnessMinutesPerWeek: optionalNumber,
   dietPattern: z.string().optional().nullable(),
   lifestyleNotes: z.string().optional().nullable(),
+  // Female-specific reproductive & hormonal screening
+  endometriosisDiagnosed: z.boolean().optional().nullable(),
+  acneIssues: z.boolean().optional().nullable(),
+  excessiveHairGrowth: z.boolean().optional().nullable(),
+  scalpHairThinning: z.boolean().optional().nullable(),
+  bodyOdorIssues: z.boolean().optional().nullable(),
+  excessivePeriodPain: z.boolean().optional().nullable(),
+  menorrhagia: z.boolean().optional().nullable(),
+  oligomenorrhea: z.boolean().optional().nullable(),
+  amenorrhea: z.boolean().optional().nullable(),
 });
 
 type ProfileFormValues = z.infer<typeof profileSchema>;
@@ -118,8 +128,21 @@ export default function Profile() {
       mindfulnessMinutesPerWeek: null,
       dietPattern: "",
       lifestyleNotes: "",
+      endometriosisDiagnosed: null,
+      acneIssues: null,
+      excessiveHairGrowth: null,
+      scalpHairThinning: null,
+      bodyOdorIssues: null,
+      excessivePeriodPain: null,
+      menorrhagia: null,
+      oligomenorrhea: null,
+      amenorrhea: null,
     },
   });
+
+  // Watch sex so the Reproductive & Hormonal section appears/hides reactively.
+  const watchedSex = form.watch("sex");
+  const showFemaleSection = watchedSex === "female";
 
   const isInitialized = useRef(false);
   useEffect(() => {
@@ -148,6 +171,12 @@ export default function Profile() {
       if (v === "" || v == null || (typeof v === "number" && Number.isNaN(v))) {
         cleanData[k] = null;
       }
+    }
+    // Empty strings break server-side coercion for typed-string fields
+    // (e.g. dateOfBirth uses zod.coerce.date(), which rejects ""). Normalise
+    // any blank optional string field to null before submitting.
+    for (const k of ["dateOfBirth", "sex", "dietPattern"] as const) {
+      if (cleanData[k] === "") cleanData[k] = null;
     }
     upsertProfile.mutate(
       { data: cleanData as ProfileFormValues },
@@ -474,6 +503,162 @@ export default function Profile() {
               )} />
             </CardContent>
           </Card>
+
+          {showFemaleSection && (
+            <Card className="border-border/60 shadow-sm" data-testid="card-female-health">
+              <CardHeader>
+                <CardTitle>Reproductive & Hormonal Health</CardTitle>
+                <CardDescription>
+                  Optional screening questions. Answers are factored into the longevity dossier and
+                  supplements report (e.g. PCOS pattern, iron status, bone-health risk). Skip any
+                  you'd rather not answer.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div>
+                  <p className="text-sm font-medium text-muted-foreground mb-3">
+                    Diagnoses & dermatologic / androgenic signs
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <FormField control={form.control} name="endometriosisDiagnosed" render={({ field }) => (
+                      <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
+                        <FormLabel className="text-sm font-normal pr-4">
+                          Have you ever been diagnosed with endometriosis?
+                        </FormLabel>
+                        <FormControl>
+                          <Switch
+                            checked={!!field.value}
+                            onCheckedChange={field.onChange}
+                            data-testid="female-endometriosis"
+                          />
+                        </FormControl>
+                      </FormItem>
+                    )} />
+                    <FormField control={form.control} name="acneIssues" render={({ field }) => (
+                      <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
+                        <FormLabel className="text-sm font-normal pr-4">
+                          Do you have problems with acne?
+                        </FormLabel>
+                        <FormControl>
+                          <Switch
+                            checked={!!field.value}
+                            onCheckedChange={field.onChange}
+                            data-testid="female-acne"
+                          />
+                        </FormControl>
+                      </FormItem>
+                    )} />
+                    <FormField control={form.control} name="excessiveHairGrowth" render={({ field }) => (
+                      <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
+                        <FormLabel className="text-sm font-normal pr-4">
+                          Do you have problems with excessive bodily or facial hair growth?
+                        </FormLabel>
+                        <FormControl>
+                          <Switch
+                            checked={!!field.value}
+                            onCheckedChange={field.onChange}
+                            data-testid="female-hirsutism"
+                          />
+                        </FormControl>
+                      </FormItem>
+                    )} />
+                    <FormField control={form.control} name="scalpHairThinning" render={({ field }) => (
+                      <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
+                        <FormLabel className="text-sm font-normal pr-4">
+                          Do you have problems with thinning hair on your scalp?
+                        </FormLabel>
+                        <FormControl>
+                          <Switch
+                            checked={!!field.value}
+                            onCheckedChange={field.onChange}
+                            data-testid="female-scalp-thinning"
+                          />
+                        </FormControl>
+                      </FormItem>
+                    )} />
+                    <FormField control={form.control} name="bodyOdorIssues" render={({ field }) => (
+                      <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
+                        <FormLabel className="text-sm font-normal pr-4">
+                          Do you have problems with body odour?
+                        </FormLabel>
+                        <FormControl>
+                          <Switch
+                            checked={!!field.value}
+                            onCheckedChange={field.onChange}
+                            data-testid="female-body-odor"
+                          />
+                        </FormControl>
+                      </FormItem>
+                    )} />
+                  </div>
+                </div>
+
+                <div>
+                  <p className="text-sm font-medium text-muted-foreground mb-3">
+                    Menstrual cycle
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <FormField control={form.control} name="excessivePeriodPain" render={({ field }) => (
+                      <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
+                        <FormLabel className="text-sm font-normal pr-4">
+                          Do you have excessive period pains?
+                        </FormLabel>
+                        <FormControl>
+                          <Switch
+                            checked={!!field.value}
+                            onCheckedChange={field.onChange}
+                            data-testid="female-dysmenorrhea"
+                          />
+                        </FormControl>
+                      </FormItem>
+                    )} />
+                    <FormField control={form.control} name="menorrhagia" render={({ field }) => (
+                      <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
+                        <FormLabel className="text-sm font-normal pr-4">
+                          Do you suffer from menorrhagia (abnormally heavy or prolonged periods)?
+                        </FormLabel>
+                        <FormControl>
+                          <Switch
+                            checked={!!field.value}
+                            onCheckedChange={field.onChange}
+                            data-testid="female-menorrhagia"
+                          />
+                        </FormControl>
+                      </FormItem>
+                    )} />
+                    <FormField control={form.control} name="oligomenorrhea" render={({ field }) => (
+                      <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
+                        <FormLabel className="text-sm font-normal pr-4">
+                          Do you suffer from oligomenorrhea (infrequent periods, cycles longer than 35 days)?
+                        </FormLabel>
+                        <FormControl>
+                          <Switch
+                            checked={!!field.value}
+                            onCheckedChange={field.onChange}
+                            data-testid="female-oligomenorrhea"
+                          />
+                        </FormControl>
+                      </FormItem>
+                    )} />
+                    <FormField control={form.control} name="amenorrhea" render={({ field }) => (
+                      <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
+                        <FormLabel className="text-sm font-normal pr-4">
+                          Do you suffer from amenorrhea (absence of menstruation)?
+                        </FormLabel>
+                        <FormControl>
+                          <Switch
+                            checked={!!field.value}
+                            onCheckedChange={field.onChange}
+                            data-testid="female-amenorrhea"
+                          />
+                        </FormControl>
+                      </FormItem>
+                    )} />
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          )}
 
           <Card className="border-border/60 shadow-sm">
             <CardHeader>

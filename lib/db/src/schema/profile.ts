@@ -49,6 +49,17 @@ export const profilesTable = pgTable("profiles", {
   mindfulnessMinutesPerWeek: doublePrecision("mindfulness_minutes_per_week"),
   dietPattern: varchar("diet_pattern"),
   lifestyleNotes: text("lifestyle_notes"),
+  // ----- Female-specific reproductive & hormonal screening -----
+  // Only meaningful when sex = 'female'. Null = unanswered (do not assume false).
+  endometriosisDiagnosed: boolean("endometriosis_diagnosed"),
+  acneIssues: boolean("acne_issues"),
+  excessiveHairGrowth: boolean("excessive_hair_growth"),
+  scalpHairThinning: boolean("scalp_hair_thinning"),
+  bodyOdorIssues: boolean("body_odor_issues"),
+  excessivePeriodPain: boolean("excessive_period_pain"),
+  menorrhagia: boolean("menorrhagia"),
+  oligomenorrhea: boolean("oligomenorrhea"),
+  amenorrhea: boolean("amenorrhea"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()

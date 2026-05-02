@@ -947,6 +947,17 @@ components:
         mindfulnessMinutesPerWeek: { type: [number, 'null'] }
         dietPattern: { type: [string, 'null'], description: "mediterranean | low-carb | omnivore | vegetarian | vegan | other" }
         lifestyleNotes: { type: [string, 'null'] }
+        # Female-specific reproductive & hormonal screening (only meaningful when sex = 'female').
+        # Null = unanswered (do not assume false in analysis).
+        endometriosisDiagnosed: { type: [boolean, 'null'], description: "Female-only: prior endometriosis diagnosis." }
+        acneIssues: { type: [boolean, 'null'], description: "Female-only: ongoing problems with acne." }
+        excessiveHairGrowth: { type: [boolean, 'null'], description: "Female-only: hirsutism — excessive bodily or facial hair growth." }
+        scalpHairThinning: { type: [boolean, 'null'], description: "Female-only: androgenic-pattern scalp hair thinning." }
+        bodyOdorIssues: { type: [boolean, 'null'], description: "Female-only: ongoing problems with body odour." }
+        excessivePeriodPain: { type: [boolean, 'null'], description: "Female-only: dysmenorrhea — excessive period pain." }
+        menorrhagia: { type: [boolean, 'null'], description: "Female-only: menorrhagia — abnormally heavy or prolonged periods." }
+        oligomenorrhea: { type: [boolean, 'null'], description: "Female-only: oligomenorrhea — infrequent periods (cycles > 35 days)." }
+        amenorrhea: { type: [boolean, 'null'], description: "Female-only: amenorrhea — absence of menstruation." }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
     ProfileInput:
@@ -984,6 +995,15 @@ components:
         mindfulnessMinutesPerWeek: { type: [number, 'null'] }
         dietPattern: { type: [string, 'null'] }
         lifestyleNotes: { type: [string, 'null'] }
+        endometriosisDiagnosed: { type: [boolean, 'null'] }
+        acneIssues: { type: [boolean, 'null'] }
+        excessiveHairGrowth: { type: [boolean, 'null'] }
+        scalpHairThinning: { type: [boolean, 'null'] }
+        bodyOdorIssues: { type: [boolean, 'null'] }
+        excessivePeriodPain: { type: [boolean, 'null'] }
+        menorrhagia: { type: [boolean, 'null'] }
+        oligomenorrhea: { type: [boolean, 'null'] }
+        amenorrhea: { type: [boolean, 'null'] }
 
     # ----- Biomarkers -----
     BiomarkerCatalogItem:
