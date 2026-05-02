@@ -88,6 +88,51 @@ export interface Profile {
   dietPattern?: string | null;
   /** @nullable */
   lifestyleNotes?: string | null;
+  /**
+   * Female-only: prior endometriosis diagnosis.
+   * @nullable
+   */
+  endometriosisDiagnosed?: boolean | null;
+  /**
+   * Female-only: ongoing problems with acne.
+   * @nullable
+   */
+  acneIssues?: boolean | null;
+  /**
+   * Female-only: hirsutism — excessive bodily or facial hair growth.
+   * @nullable
+   */
+  excessiveHairGrowth?: boolean | null;
+  /**
+   * Female-only: androgenic-pattern scalp hair thinning.
+   * @nullable
+   */
+  scalpHairThinning?: boolean | null;
+  /**
+   * Female-only: ongoing problems with body odour.
+   * @nullable
+   */
+  bodyOdorIssues?: boolean | null;
+  /**
+   * Female-only: dysmenorrhea — excessive period pain.
+   * @nullable
+   */
+  excessivePeriodPain?: boolean | null;
+  /**
+   * Female-only: menorrhagia — abnormally heavy or prolonged periods.
+   * @nullable
+   */
+  menorrhagia?: boolean | null;
+  /**
+   * Female-only: oligomenorrhea — infrequent periods (cycles > 35 days).
+   * @nullable
+   */
+  oligomenorrhea?: boolean | null;
+  /**
+   * Female-only: amenorrhea — absence of menstruation.
+   * @nullable
+   */
+  amenorrhea?: boolean | null;
   createdAt: Date;
   updatedAt: Date;
 }

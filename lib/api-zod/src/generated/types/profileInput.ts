@@ -71,4 +71,22 @@ export interface ProfileInput {
   dietPattern?: string | null;
   /** @nullable */
   lifestyleNotes?: string | null;
+  /** @nullable */
+  endometriosisDiagnosed?: boolean | null;
+  /** @nullable */
+  acneIssues?: boolean | null;
+  /** @nullable */
+  excessiveHairGrowth?: boolean | null;
+  /** @nullable */
+  scalpHairThinning?: boolean | null;
+  /** @nullable */
+  bodyOdorIssues?: boolean | null;
+  /** @nullable */
+  excessivePeriodPain?: boolean | null;
+  /** @nullable */
+  menorrhagia?: boolean | null;
+  /** @nullable */
+  oligomenorrhea?: boolean | null;
+  /** @nullable */
+  amenorrhea?: boolean | null;
 }
