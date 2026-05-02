@@ -6,8 +6,7 @@ import { FileText, Download, Loader2, RefreshCw } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { renderSafeMarkdown } from "@/lib/safeMarkdown";
-import jsPDF from "jspdf";
-import html2canvas from "html2canvas";
+import { exportHtmlToPdf } from "@/lib/htmlToPdf";
 
 export default function DoctorSummary() {
   const { data: summary, isLoading, isError } = useGetLatestAnalysis({ kind: "DOCTOR_SUMMARY" });
@@ -88,48 +87,10 @@ export default function DoctorSummary() {
     document.body.appendChild(container);
 
     try {
-      await new Promise<void>((r) => requestAnimationFrame(() => r()));
-
-      const canvas = await html2canvas(container, {
-        scale: 1.5,
-        backgroundColor: "#ffffff",
-        useCORS: true,
-        logging: false,
-        windowWidth: container.scrollWidth,
-        windowHeight: container.scrollHeight,
+      await exportHtmlToPdf({
+        element: container,
+        fileName: `DoctorSummary_${new Date().toISOString().split("T")[0]}.pdf`,
       });
-
-      if (canvas.width === 0 || canvas.height === 0) {
-        throw new Error("Captured canvas is empty.");
-      }
-
-      const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-      const pageWmm = pdf.internal.pageSize.getWidth();
-      const pageHmm = pdf.internal.pageSize.getHeight();
-      const pxPerMm = canvas.width / pageWmm;
-      const pageHpx = Math.floor(pageHmm * pxPerMm);
-
-      let yOffset = 0;
-      let pageIndex = 0;
-      while (yOffset < canvas.height) {
-        const sliceHeight = Math.min(pageHpx, canvas.height - yOffset);
-        const slice = document.createElement("canvas");
-        slice.width = canvas.width;
-        slice.height = sliceHeight;
-        const ctx = slice.getContext("2d");
-        if (!ctx) throw new Error("Could not get 2D context for slice.");
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(0, 0, slice.width, slice.height);
-        ctx.drawImage(canvas, 0, yOffset, canvas.width, sliceHeight, 0, 0, canvas.width, sliceHeight);
-        const sliceData = slice.toDataURL("image/jpeg", 0.92);
-        const sliceHmm = sliceHeight / pxPerMm;
-        if (pageIndex > 0) pdf.addPage();
-        pdf.addImage(sliceData, "JPEG", 0, 0, pageWmm, sliceHmm);
-        yOffset += sliceHeight;
-        pageIndex++;
-      }
-
-      pdf.save(`DoctorSummary_${new Date().toISOString().split("T")[0]}.pdf`);
       toast({ title: "PDF Export Complete" });
     } catch (e) {
       console.error("Doctor summary PDF export failed:", e);
